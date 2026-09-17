@@ -11,11 +11,11 @@
   
   // Map of pages to their menu links
   const pageMap = {
-    'dashboard.html': 'dashboard.html',
-    'child.html': 'child.html',
-'maternal.html': 'maternal.html',
+    'home.html': 'home.html',
+    'children.html': 'children.html',
+    'mothers.html': 'mothers.html',
     'reports.html': 'reports.html',
-    'bite-referral.html': 'bite-referral.html',
+    'bites.html': 'bites.html',
     'security.html': 'security.html'
   };
   

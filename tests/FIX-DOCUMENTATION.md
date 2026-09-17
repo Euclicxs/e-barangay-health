@@ -147,7 +147,7 @@ const statCardModals = {
 
 2. **Open Dashboard**
    ```
-   http://localhost/e-barangay-health/html/dashboard.html
+   http://localhost/e-barangay-health/html/home.html
    ```
 
 3. **Login** (if required)
@@ -207,11 +207,11 @@ const statCardModals = {
 - ✓ `populateModal(modalType)` - Data population before display
 - ✓ `modal.style.display = 'flex'` - Correct display method
 - ✓ All 4 data-modal values match statCardModals keys
-- ✓ All 4 modal IDs exist in dashboard.html
+- ✓ All 4 modal IDs exist in home.html
 
 ### HTML Validation
 ```bash
-# dashboard.html contains all required elements:
+# home.html contains all required elements:
 ✓ <div class="stat-card blue" data-modal="total-records">
 ✓ <div class="stat-card red" data-modal="overdue">
 ✓ <div class="stat-card yellow" data-modal="due-this-month">
@@ -276,6 +276,12 @@ The dashboard stat card click handler bug has been fixed by:
 - `tests/FIX-DOCUMENTATION.md` - This documentation
 
 **Next Steps**:
-1. ✅ Task 5.1 Complete - Bug 1 fixed
-2. → Task 5.2 - Fix sidebar structure inconsistencies (Bug 2)
-3. → Task 5.3 - Fix logo paths (Bug 3)
+1. ✅ Task 5.1 Complete - Bug 1 fixed (stat card click handlers -> home.html)
+2. ✅ Task 5.2 Complete - Bug 2 fixed (sidebar `.sidebar-header`/`.sidebar-logo` consistent across children.html, mothers.html, home.html, reports.html, admin.html, bites.html)
+3. ✅ Task 5.3 Complete - Bug 3 fixed (logo src `../assets/logo.png` across all pages)
+
+**Additional Follow-up Work**:
+- ✅ Renamed pages for cleaner URLs: dashboard.html -> home.html, child.html -> children.html, maternal.html -> mothers.html, login.html -> index.html, bite-referral.html -> bites.html
+- ✅ Added shared `css/ui.css` linked across all pages
+- ✅ Built Admin Animal Bite & Referral section (registry, referral log, purok filter, slip actions)
+- ✅ All 6 test files pass: `npm test` is green

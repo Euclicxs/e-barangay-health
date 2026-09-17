@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - page is BHW-only now
-  if (!validateSession('bhw')) {
+  // Require a logged-in user. Admins view all puroks; BHWs are scoped to assigned puroks.
+  const currentSession = typeof getSession === 'function' ? getSession() : null;
+  if (!currentSession) {
+    window.location.href = 'index.html';
     return;
   }
 
@@ -28,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     logoutBtn.addEventListener('click', () => {
       if (confirm('Are you sure you want to logout?')) {
         clearSession();
-        window.location.href = 'login.html';
+        window.location.href = 'index.html';
       }
     });
   }
@@ -550,43 +552,139 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========== VIEW MODALS ==========
-  const viewBiteModal = document.getElementById('viewBiteModal');
   const viewReferralModal = document.getElementById('viewReferralModal');
+  const biteSlipModal = document.getElementById('biteSlipModal');
 
-  const biteInfoItems = [
-    ['Patient Code', 'code'], ['Age / Sex', (r) => `${r.age} yrs · ${r.sex}`], ['Purok', 'purok'],
-    ['Address', 'address'], ['Contact No.', 'contact'], ['Bite / Exposure Date', 'biteDate'],
-    ['Type of Animal', 'animal'], ['Animal Ownership', 'animalStatus'], ['Animal Vaccinated', (r) => (r.animalVaccinated ? 'Yes' : 'No')],
-    ['WHO Category', 'category'], ['Wound Care', 'woundCare'], ['RIG Given', (r) => (r.rig ? 'Yes' : 'No')],
-    ['Referred To', 'referredTo'], ['Next PEP Dose', 'nextPepDate'], ['Encoded By', 'referredBy']
-  ];
-
-  function openViewBite(item) {
-    if (!viewBiteModal) return;
-    const grid = document.getElementById('viewBiteGrid');
-    if (grid) {
-      grid.innerHTML = biteInfoItems.map(([label, key]) => {
-        const value = typeof key === 'function' ? key(item) : (item[key] || '—');
-        return `<div class="info-item"><label>${label}</label><p>${Array.isArray(value) ? value.join(', ') : value}</p></div>`;
-      }).join('');
-    }
-    const subtitle = document.getElementById('viewBiteSubtitle');
-    if (subtitle) subtitle.textContent = item.name || 'Patient Details';
-    const pepEl = document.getElementById('viewBitePep');
-    if (pepEl) pepEl.innerHTML = pepDoseHTML(item);
-    const statusEl = document.getElementById('viewBiteStatus');
-    if (statusEl) {
-      statusEl.className = `status-pill ${pepStatusClass[item.pepStatus] || 'status-yellow'}`;
-      statusEl.textContent = `• ${item.pepStatus}`;
-    }
-    viewBiteModal.style.display = 'flex';
+  // ===== Official Animal Bite Referral Slip =====
+  function slipVal(value) {
+    if (value === null || value === undefined) return '—';
+    const text = String(value).trim();
+    return text === '' ? '—' : text;
   }
 
-  const closeViewBite = () => { if (viewBiteModal) viewBiteModal.style.display = 'none'; };
-  const closeViewBiteBtn = document.getElementById('closeViewBiteBtn');
-  const cancelViewBiteBtn = document.getElementById('cancelViewBiteBtn');
-  if (closeViewBiteBtn) closeViewBiteBtn.addEventListener('click', closeViewBite);
-  if (cancelViewBiteBtn) cancelViewBiteBtn.addEventListener('click', closeViewBite);
+  function setSlipText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = slipVal(value);
+  }
+
+  function formatDateTime(dateInput) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function slipRefId(rec) {
+    return slipVal(rec.referralId || rec.referralCode || rec.code);
+  }
+
+  function slipUrgency(rec) {
+    if (rec.category === 'Category III' || rec.rig) return 'URGENT — Immediate ABTC referral';
+    if (rec.category === 'Category II') return 'Prompt — same-day evaluation';
+    return 'Routine — standard PEP schedule';
+  }
+
+  function renderBiteSlip(rec) {
+    if (!rec) return;
+
+    setSlipText('slipReferralId', slipRefId(rec));
+    setSlipText('slipIssued', formatDateTime(new Date()));
+    setSlipText('slipStatus', rec.referralStatus || rec.pepStatus);
+
+    setSlipText('slipName', rec.name);
+    setSlipText('slipAge', (rec.age !== null && rec.age !== undefined && rec.age !== '') ? `${rec.age} yrs` : '—');
+    setSlipText('slipSex', rec.sex);
+    setSlipText('slipContact', rec.contact);
+    setSlipText('slipAddress', rec.address || (rec.purok ? `Purok ${rec.purok}` : ''));
+
+    setSlipText('slipBiteDate', formatDate(rec.biteDate));
+    setSlipText('slipAnimal', rec.animal);
+    let animalStatus = slipVal(rec.animalStatus);
+    if (typeof rec.animalVaccinated === 'boolean') {
+      animalStatus += ` · Vaccinated: ${rec.animalVaccinated ? 'Yes' : 'No'}`;
+    }
+    setSlipText('slipAnimalStatus', animalStatus);
+    setSlipText('slipWoundLocation', rec.woundLocation);
+    setSlipText('slipWoundCare', rec.woundCare);
+    setSlipText('slipRig', rec.rig ? 'Given (Yes)' : 'Not given (No)');
+
+    const badge = document.getElementById('slipCategoryBadge');
+    if (badge) {
+      const isHighRisk = rec.category === 'Category III';
+      badge.textContent = slipVal(rec.category);
+      badge.className = `slip-category${isHighRisk ? ' high-risk' : ''}`;
+    }
+
+    setSlipText('slipDestination', rec.referredTo);
+    setSlipText('slipUrgency', slipUrgency(rec));
+    setSlipText('slipReferredBy', rec.referredBy);
+    setSlipText('slipReferDate', formatDate(rec.referDate));
+    setSlipText('slipReason', rec.reasonForReferral || rec.reason);
+    setSlipText('slipPepDoses', (Array.isArray(rec.doses) && rec.doses.length) ? rec.doses.join(', ') : '—');
+    setSlipText('slipNextPep', formatDate(rec.nextPepDate));
+
+    setSlipText('slipStubName', rec.name);
+    setSlipText('slipStubRef', slipRefId(rec));
+    setSlipText('slipStubFacility', rec.referredTo);
+
+    const refId = slipRefId(rec);
+    const payload = `${refId}|${slipVal(rec.code)}|${slipVal(rec.name)}`;
+    const qrHost = document.getElementById('slipQrCode');
+    const fallback = document.getElementById('slipQrFallback');
+    if (fallback) fallback.textContent = `Referral Code: ${refId}`;
+    if (qrHost) {
+      qrHost.innerHTML = '';
+      qrHost.setAttribute('aria-label', `Referral validation code ${refId}`);
+      if (typeof window.QRCode === 'function') {
+        try {
+          new window.QRCode(qrHost, {
+            text: payload,
+            width: 132,
+            height: 132,
+            colorDark: '#0f2a4a',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
+          });
+        } catch (err) {
+          qrHost.innerHTML = '';
+        }
+      }
+    }
+  }
+
+  function openBiteSlip(rec) {
+    if (!biteSlipModal) return;
+    renderBiteSlip(rec);
+    biteSlipModal.style.display = 'flex';
+  }
+
+  function closeBiteSlip() {
+    if (biteSlipModal) biteSlipModal.style.display = 'none';
+  }
+
+  function printBiteSlip() {
+    const pageStyle = document.createElement('style');
+    pageStyle.id = 'slipPrintPageStyle';
+    pageStyle.textContent = '@media print { @page { size: A4 portrait; margin: 10mm; } }';
+    document.head.appendChild(pageStyle);
+    document.body.classList.add('printing-slip');
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      document.body.classList.remove('printing-slip');
+      if (pageStyle.parentNode) pageStyle.parentNode.removeChild(pageStyle);
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  }
+
+  const closeBiteSlipBtn = document.getElementById('closeBiteSlipBtn');
+  if (closeBiteSlipBtn) closeBiteSlipBtn.addEventListener('click', closeBiteSlip);
+  const printBiteSlipBtn = document.getElementById('printBiteSlipBtn');
+  if (printBiteSlipBtn) printBiteSlipBtn.addEventListener('click', printBiteSlip);
 
   const referralInfoItems = [
     ['Patient Code', 'code'], ['Patient Type', 'patientType'], ['Purok', 'purok'],
@@ -707,7 +805,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : (e.target.closest ? e.target.closest('.bite-view-btn') : null);
     if (viewBtn) {
       const rec = biteCodes.get(viewBtn.getAttribute('data-code'));
-      if (rec) openViewBite(rec);
+      if (rec) openBiteSlip(rec);
       return;
     }
     const refUpdateBtn = e.target.classList && e.target.classList.contains('referral-update-btn')
@@ -747,6 +845,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const rec = buildRecordMap()[code];
     if (!rec) return;
 
+    // Animal bite records use the dedicated official referral slip
+    if (rec.type === 'AnimalBite') {
+      openBiteSlip(rec);
+      return;
+    }
+
     const iconEl = document.getElementById('recordDetailIcon');
     if (iconEl) {
       if (rec.type === 'AnimalBite') iconEl.innerHTML = '<i class="fa-solid fa-paw"></i>';
@@ -763,42 +867,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!body) return;
 
     let html = '';
-    if (rec.type === 'AnimalBite') {
-      const badge = pepStatusClass[rec.pepStatus] || 'status-yellow';
-      const lost = rec.pepStatus === 'Due';
-      html = `
-        <div class="detail-banner ${lost ? 'warn' : 'success'}">
-          <i class="fa-solid ${lost ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
-          <span>${lost
-            ? 'Patient is overdue for the next post-exposure rabies dose — follow up immediately.'
-            : `${rec.pepStatus} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${(rec.doses || []).length}/4 doses given).`}</span>
-        </div>
-        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
-        <div class="chips-label">PEP schedule received:</div>
-        <div class="chip-row">${pepDoseHTML(rec)}</div>
-        <div class="chips-label">Visit details:</div>
-        <div class="detail-grid">
-          <div class="detail-row ${rec.rig ? 'ok' : 'miss'}">
-            <i class="fa-solid ${rec.rig ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-            <span class="detail-label">RIG Given</span>
-            <span class="detail-status">${rec.rig ? 'Yes' : 'No'}</span>
-          </div>
-          <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
-            <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
-            <span class="detail-label">Referred To</span>
-            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
-          </div>
-          <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
-            <i class="fa-solid fa-calendar-days"></i>
-            <span class="detail-label">Next PEP Dose</span>
-            <span class="detail-status">${formatDate(rec.nextPepDate)}</span>
-          </div>
-        </div>
-        <div class="detail-summary" style="font-size:11px; color:var(--text-muted);">
-          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
-        </div>
-      `;
-    } else if (rec.type === 'Referral') {
+    if (rec.type === 'Referral') {
       const badge = referralStatusClass[rec.referralStatus] || 'status-yellow';
       html = `
         <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
@@ -868,7 +937,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Capture-phase fallback so name clicks always open the detail modal
   document.addEventListener('click', function(e) {
-    const el = e.target && e.target.closest ? e.target.closest('[data-code]') : null;
+    const el = e.target && e.target.closest ? e.target.closest('.clickable-name[data-code]') : null;
     if (!el) return;
     const code = el.getAttribute('data-code');
     if (!code) return;
@@ -882,7 +951,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       if (encodeBiteModal && encodeBiteModal.style.display === 'flex') encodeBiteModal.style.display = 'none';
       if (encodeReferralModal && encodeReferralModal.style.display === 'flex') encodeReferralModal.style.display = 'none';
-      if (viewBiteModal && viewBiteModal.style.display === 'flex') viewBiteModal.style.display = 'none';
+      if (biteSlipModal && biteSlipModal.style.display === 'flex') biteSlipModal.style.display = 'none';
       if (viewReferralModal && viewReferralModal.style.display === 'flex') viewReferralModal.style.display = 'none';
       if (updateBiteModal && updateBiteModal.style.display === 'flex') updateBiteModal.style.display = 'none';
       if (updateReferralModal && updateReferralModal.style.display === 'flex') updateReferralModal.style.display = 'none';
@@ -893,7 +962,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', (event) => {
     if (event.target === encodeBiteModal) closeBiteModal();
     if (event.target === encodeReferralModal) closeReferralModal();
-    if (event.target === viewBiteModal) closeViewBite();
+    if (event.target === biteSlipModal) closeBiteSlip();
     if (event.target === viewReferralModal) closeViewReferral();
     if (event.target === updateBiteModal) closeUpdateBite();
     if (event.target === updateReferralModal) closeUpdateReferral();

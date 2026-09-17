@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
           assignedPuroks: Array.isArray(user.assignedPuroks) ? user.assignedPuroks : []
         });
         
-        window.location.href = 'dashboard.html';
+        window.location.href = 'home.html';
       } else {
         // Failed login
         alert('Invalid credentials or account is inactive. Please try again.');

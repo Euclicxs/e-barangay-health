@@ -202,3 +202,239 @@
   .module-tabs { display: none !important; }
   .tab-panel:not(.active) { display: none !important; }
 }
+
+/* ============================================================
+   OFFICIAL ANIMAL BITE REFERRAL SLIP
+   ============================================================ */
+.slip-modal {
+  align-items: flex-start;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+
+.slip-wrap {
+  width: 100%;
+  max-width: 880px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.slip-document {
+  background: #ffffff;
+  color: #10233f;
+  width: 100%;
+  border: 1.5px solid #1b3a5c;
+  padding: 26px 30px 22px;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+}
+
+.slip-head { text-align: center; }
+.slip-republic {
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #33507a;
+  margin: 0 0 2px;
+}
+.slip-facility {
+  font-size: 17px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin: 0;
+  color: #10233f;
+  font-weight: 800;
+}
+.slip-locale { font-size: 10.5px; color: #33507a; margin: 2px 0 8px; }
+.slip-title {
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin: 6px 0 2px;
+  color: #0f2a4a;
+  font-weight: 800;
+}
+.slip-subtitle { font-size: 10px; color: #475569; margin: 0 0 8px; font-style: italic; }
+.slip-rule { border: none; border-top: 1.5px solid #1b3a5c; margin: 6px 0 0; }
+
+.slip-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #c7d4e4;
+  margin-bottom: 12px;
+}
+.slip-meta-item { display: flex; flex-direction: column; gap: 2px; }
+.slip-label {
+  font-size: 8px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #5c7797;
+  font-weight: 700;
+}
+.slip-meta-item strong { font-size: 12px; color: #10233f; letter-spacing: 0.4px; }
+.slip-status-chip {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f2a4a;
+  background: #e8f0fa;
+  border: 1px solid #9db8d6;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.slip-columns, .slip-lower {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.slip-columns { margin-bottom: 12px; }
+
+.slip-section, .slip-panel {
+  border: 1px solid #c7d4e4;
+  border-radius: 6px;
+  padding: 10px 12px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.slip-section-title {
+  font-size: 9.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: #1b3a5c;
+  font-weight: 700;
+  margin: -10px -12px 8px;
+  padding: 4px 12px;
+  border-radius: 5px 5px 0 0;
+}
+
+.slip-dl { margin: 0; display: flex; flex-direction: column; gap: 5px; }
+.slip-dl > div { display: flex; gap: 8px; border-bottom: 1px dotted #d5dfec; padding-bottom: 4px; }
+.slip-dl dt { flex: 0 0 46%; font-size: 9.5px; color: #5c7797; margin: 0; }
+.slip-dl dd { flex: 1; margin: 0; font-size: 10.5px; color: #10233f; font-weight: 600; word-break: break-word; }
+
+.slip-category {
+  margin-top: 10px;
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  border: 1.5px solid #1b3a5c;
+  color: #10233f;
+  background: #eef4fb;
+}
+.slip-category.high-risk {
+  background: #c81e1e;
+  border-color: #8f1717;
+  color: #ffffff;
+}
+
+.slip-referral {
+  border: 1px solid #c7d4e4;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.slip-referral-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+.slip-referral-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.slip-referral-grid strong { font-size: 10.5px; color: #10233f; }
+.slip-reason, .slip-pep { margin: 8px 0 0; font-size: 10px; color: #10233f; }
+
+.slip-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
+.slip-qr-code {
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c7d4e4;
+  background: #ffffff;
+}
+.slip-qr-code img, .slip-qr-code canvas { width: 132px !important; height: 132px !important; }
+.slip-qr-fallback { font-size: 10px; font-weight: 700; letter-spacing: 0.5px; color: #10233f; margin: 0; }
+
+.slip-stub { font-size: 10.5px; color: #10233f; }
+.slip-stub p { margin: 0 0 7px; }
+.slip-stub .slip-fill {
+  display: inline-block;
+  min-width: 120px;
+  border-bottom: 1px solid #1b3a5c;
+  font-weight: 600;
+  padding: 0 4px;
+}
+.slip-stub-note {
+  color: #475569;
+  margin-top: 10px !important;
+  border-top: 1px dashed #9db8d6;
+  padding-top: 10px;
+}
+
+.slip-footer { margin-top: 14px; border-top: 1px solid #c7d4e4; padding-top: 8px; }
+.slip-footer p { margin: 0; font-size: 8.5px; color: #5c7797; text-align: center; }
+
+.slip-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* ---------- Slip: responsive on small screens ---------- */
+@media (max-width: 640px) {
+  .slip-document { padding: 16px 14px; font-size: 10.5px; }
+  .slip-columns, .slip-lower, .slip-referral-grid, .slip-meta { grid-template-columns: 1fr; }
+  .slip-actions { flex-direction: column; }
+  .slip-actions .btn-cancel, .slip-actions .btn-save { width: 100%; }
+}
+
+/* ---------- Slip: print only the slip document ---------- */
+@media print {
+  body.printing-slip .app-container,
+  body.printing-slip .sidebar,
+  body.printing-slip .main-content,
+  body.printing-slip .modal:not(#biteSlipModal) { display: none !important; }
+
+  body.printing-slip #biteSlipModal {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+  body.printing-slip .slip-wrap {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    gap: 0 !important;
+  }
+  body.printing-slip .slip-document {
+    width: auto !important;
+    border: 1px solid #1b3a5c !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.printing-slip .slip-actions { display: none !important; }
+  body.printing-slip .slip-section-title,
+  body.printing-slip .slip-category.high-risk,
+  body.printing-slip .slip-status-chip,
+  body.printing-slip .slip-qr-code {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

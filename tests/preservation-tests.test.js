@@ -21,11 +21,11 @@ let testsFailed = 0;
 const failures = [];
 
 function setupDashboard() {
-  const htmlPath = path.join(__dirname, '../html/dashboard.html');
+  const htmlPath = path.join(__dirname, '../html/home.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
   
   const dom = new JSDOM(htmlContent, {
-    url: 'http://localhost/html/dashboard.html',
+    url: 'http://localhost/html/home.html',
     runScripts: 'dangerously',
     resources: 'usable',
     beforeParse(window) {
@@ -68,12 +68,15 @@ function setupDashboard() {
   const document = dom.window.document;
   const window = dom.window;
   
-  // Load dashboard.js
+  // Load dashboard.js and execute it inside the window context. Injecting an
+  // inline <script> is timing-dependent under JSDOM, so evaluate it directly
+  // (same approach as the home interaction tests) before firing the event.
   const jsPath = path.join(__dirname, '../js/dashboard.js');
   const jsContent = fs.readFileSync(jsPath, 'utf-8');
-  const scriptElement = document.createElement('script');
-  scriptElement.textContent = jsContent;
-  document.body.appendChild(scriptElement);
+  const vm = require('vm');
+  const script = new vm.Script(jsContent);
+  const context = vm.createContext(window);
+  script.runInContext(context);
   
   // Trigger DOMContentLoaded
   const event = new window.Event('DOMContentLoaded');
@@ -212,66 +215,55 @@ function runTests() {
   console.log('These tests MUST PASS on both unfixed and fixed code');
   console.log('They verify that fixes do not break existing functionality\n');
   
-  // ===== Property 1: Modal Close Functionality =====
+  // ===== Property 1: Record Detail Modal Close Functionality =====
   console.log('\n' + '='.repeat(70));
-  console.log('Property 1: Modal Close Functionality Preservation');
+  console.log('Property 1: Record Detail Modal Close Functionality Preservation');
   console.log('='.repeat(70));
   
-  test('Preservation 1.1: Close button with data-close attribute exists and has event listener', () => {
+  test('Preservation 1.1: Record detail modal has a close button element', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
-      console.log('=== Observing Modal Close Button Setup ===');
+      console.log('=== Observing Record Detail Modal Close Button ===');
       
-      // Find a modal and its close button
-      const modal = document.getElementById('totalRecordsModal');
-      const closeBtn = document.querySelector('[data-close="totalRecordsModal"]');
+      const modal = document.getElementById('recordDetailModal');
+      const closeBtn = document.getElementById('closeRecordDetailBtn');
       
       console.log('Modal found:', !!modal);
       console.log('Close button found:', !!closeBtn);
       
       expect(modal).not.toBeNull();
       expect(closeBtn).not.toBeNull();
+      expect(closeBtn.classList.contains('close-btn')).toBeTruthy();
       
-      // Verify close button has data-close attribute
-      const dataCloseValue = closeBtn.getAttribute('data-close');
-      console.log('data-close attribute:', dataCloseValue);
-      expect(dataCloseValue).toBe('totalRecordsModal');
-      
-      // Verify all modals have corresponding close buttons
-      const allCloseButtons = document.querySelectorAll('[data-close]');
-      console.log('Total close buttons with data-close:', allCloseButtons.length);
+      const allCloseButtons = document.querySelectorAll('.modal .close-btn');
+      console.log('Total modal close buttons:', allCloseButtons.length);
       expect(allCloseButtons.length).toBeGreaterThan(0);
       
-      console.log('✓ Close button structure is correct');
+      console.log('✓ Record detail modal close button structure is correct');
     } finally {
       dom.window.close();
     }
   });
   
-  test('Preservation 1.2: Modals have .modal class for background click detection', () => {
+  test('Preservation 1.2: Record detail modal has .modal class for background click detection', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
       console.log('=== Observing Modal Class Structure ===');
       
-      const modal = document.getElementById('overdueModal');
+      const modal = document.getElementById('recordDetailModal');
       
       expect(modal).not.toBeNull();
       
       // Check if modal has the .modal class (needed for background click handler)
       const hasModalClass = modal.classList.contains('modal');
-      console.log('Modal has .modal class:', hasModalClass);
+      console.log('Record detail modal has .modal class:', hasModalClass);
       expect(hasModalClass).toBeTruthy();
       
-      // Verify all modals have the modal class
-      const modalIds = ['totalRecordsModal', 'overdueModal', 'dueThisMonthModal', 'completedModal'];
-      modalIds.forEach(modalId => {
-        const m = document.getElementById(modalId);
-        const hasClass = m.classList.contains('modal');
-        console.log(`  ${modalId} has .modal class:`, hasClass);
-        expect(hasClass).toBeTruthy();
-      });
+      const allModals = document.querySelectorAll('.modal');
+      console.log('Modals found on home page:', allModals.length);
+      expect(allModals.length).toBeGreaterThan(0);
       
       console.log('✓ Modal class structure is correct');
     } finally {
@@ -279,26 +271,28 @@ function runTests() {
     }
   });
   
-  test('Preservation 1.3: All modals have proper close button elements', () => {
+  test('Preservation 1.3: Clicking the close button closes the record detail modal', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
-      console.log('=== Verifying Close Button Existence ===');
+      console.log('=== Verifying Close Button Behavior ===');
       
-      const modalIds = ['totalRecordsModal', 'overdueModal', 'dueThisMonthModal', 'completedModal'];
+      const first = document.querySelector('#needsAttentionList .na-item[data-code]');
+      const modal = document.getElementById('recordDetailModal');
+      const closeBtn = document.getElementById('closeRecordDetailBtn');
       
-      modalIds.forEach(modalId => {
-        const modal = document.getElementById(modalId);
-        const closeButtons = modal.querySelectorAll('[data-close], .close-btn');
-        
-        console.log(`Modal: ${modalId}`);
-        console.log(`  Close buttons found: ${closeButtons.length}`);
-        
-        expect(modal).not.toBeNull();
-        expect(closeButtons.length).toBeGreaterThan(0);
-      });
+      expect(first).not.toBeNull();
+      expect(modal).not.toBeNull();
+      expect(closeBtn).not.toBeNull();
       
-      console.log('✓ All modals have close buttons');
+      first.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      expect(modal.style.display).toBe('flex');
+      
+      closeBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      console.log('Modal display after close:', modal.style.display);
+      expect(modal.style.display).toBe('none');
+      
+      console.log('✓ Close button hides the record detail modal');
     } finally {
       dom.window.close();
     }
@@ -322,9 +316,9 @@ function runTests() {
       // NOTE: Purok Masterlists was intentionally moved to the Admin Dashboard,
       // so it is no longer expected in the BHW dashboard sidebar.
       const expectedLinks = [
-        'dashboard.html',
-        'child.html',
-        'maternal.html',
+        'home.html',
+        'children.html',
+        'mothers.html',
         'reports.html'
       ];
       
@@ -454,7 +448,7 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
   console.log('='.repeat(70));
 
   test('Preservation 3.1: navigation.js adds active class to current page menu item', () => {
-    const { dom, document, window } = setupPage('dashboard.html');
+    const { dom, document, window } = setupPage('home.html');
     
     try {
       console.log('=== Observing Active Menu Highlighting ===');
@@ -778,52 +772,57 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
     }
   });
   
-  // ===== Property 9: Stat Cards Exist (but may not function) =====
+  // ===== Property 9: Home Summary + Record Detail Structure =====
   console.log('\n' + '='.repeat(70));
-  console.log('Property 9: Stat Card Structure Preservation (Not Click Behavior)');
+  console.log('Property 9: Home Summary and Record Detail Structure Preservation');
   console.log('='.repeat(70));
   
-  test('Preservation 9.1: Dashboard has five stat cards with data-modal attributes', () => {
+  test('Preservation 9.1: Home renders needs-attention list, month strip and nav tiles', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
-      console.log('=== Observing Stat Card Structure ===');
+      console.log('=== Observing Home Summary Structure ===');
       
-      const statCards = document.querySelectorAll('.stat-card[data-modal]');
+      const needsAttention = document.getElementById('needsAttentionList');
+      const monthStrip = document.getElementById('thisMonthStrip');
+      const navTiles = document.querySelectorAll('.nav-tile');
+      const items = document.querySelectorAll('#needsAttentionList .na-item[data-code]');
       
-      console.log('Stat cards with data-modal found:', statCards.length);
+      console.log('Needs-attention list found:', !!needsAttention);
+      console.log('This-month strip found:', !!monthStrip);
+      console.log('Navigation tiles found:', navTiles.length);
+      console.log('Needs-attention items:', items.length);
       
-      expect(statCards.length).toBe(5);
+      expect(needsAttention).not.toBeNull();
+      expect(monthStrip).not.toBeNull();
+      expect(navTiles.length).toBeGreaterThan(0);
+      expect(items.length).toBeGreaterThan(0);
       
-      const expectedModalTypes = ['total-records', 'overdue', 'due-this-month', 'completed', 'animal-bite'];
-      
-      expectedModalTypes.forEach(modalType => {
-        const card = document.querySelector(`.stat-card[data-modal="${modalType}"]`);
-        console.log(`  Stat card for ${modalType}:`, !!card);
-        expect(card).not.toBeNull();
-      });
-      
-      console.log('✓ All stat card elements are present with correct attributes');
+      console.log('✓ Home summary structure is present');
     } finally {
       dom.window.close();
     }
   });
   
-  test('Preservation 9.2: Stat card modals exist in DOM', () => {
+  test('Preservation 9.2: Record detail modal exists in DOM', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
       console.log('=== Observing Modal Elements ===');
       
-      const modalIds = ['totalRecordsModal', 'overdueModal', 'dueThisMonthModal', 'completedModal'];
+      const modal = document.getElementById('recordDetailModal');
+      const modalName = document.getElementById('recordDetailName');
+      const modalBody = document.getElementById('recordDetailBody');
       
-      modalIds.forEach(modalId => {
-        const modal = document.getElementById(modalId);
-        console.log(`  Modal ${modalId}:`, !!modal);
-        expect(modal).not.toBeNull();
-      });
+      console.log('  Modal recordDetailModal:', !!modal);
+      console.log('  Modal name field:', !!modalName);
+      console.log('  Modal body:', !!modalBody);
       
-      console.log('✓ All modal elements exist in DOM');
+      expect(modal).not.toBeNull();
+      expect(modalName).not.toBeNull();
+      expect(modalBody).not.toBeNull();
+      
+      console.log('✓ Record detail modal exists in DOM');
     } finally {
       dom.window.close();
     }

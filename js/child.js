@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     logoutBtn.addEventListener('click', () => {
       if (confirm('Are you sure you want to logout?')) {
         clearSession();
-        window.location.href = 'login.html';
+        window.location.href = 'index.html';
       }
     });
   }

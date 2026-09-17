@@ -479,7 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
   logoutBtn.addEventListener('click', () => {
     if (confirm('Are you sure you want to logout?')) {
       clearSession();
-      window.location.href = 'login.html';
+      window.location.href = 'index.html';
     }
   });
 
@@ -566,6 +566,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const childRecords = rows.filter(r => r.rec.type === 'Child');
     const motherRecords = rows.filter(r => r.rec.type === 'Mother');
+    const biteRecords = rows.filter(r => r.rec.type === 'AnimalBite');
+    const referralRecords = rows.filter(r => r.rec.type === 'Referral');
     const totalPopulation = rows.length;
     const overdueCount = rows.filter(r => r.status === 'Overdue').length;
     const dueThisMonthCount = rows.filter(r => r.status === 'Due This Month').length;
@@ -581,6 +583,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('stat-due').innerText = String(overdueCount + dueThisMonthCount);
     document.getElementById('stat-due-sub').innerText = `${overdueCount} overdue · ${dueThisMonthCount} due this month`;
+
+    const biteStatEl = document.getElementById('stat-bites');
+    if (biteStatEl) {
+      biteStatEl.innerText = String(biteRecords.length + referralRecords.length);
+      document.getElementById('stat-bites-sub').innerText = `${biteRecords.length} bites · ${referralRecords.length} referrals`;
+    }
 
     // Derive BHW assignments from live credentials when available
     let bhwCountDisplay;
@@ -725,6 +733,283 @@ document.addEventListener('DOMContentLoaded', () => {
     if (endPage < totalPages - 1) masterlistPager.appendChild(makeBtn(String(totalPages), totalPages - 1, false, false));
 
     masterlistPager.appendChild(makeBtn('Next ›', masterlistPageIndex + 1, false, masterlistPageIndex >= totalPages - 1));
+  }
+
+  // ============================================================
+  // ANIMAL BITE & REFERRAL SECTION
+  // ============================================================
+  let currentBitePurokKey = 'all';
+  const biteSlipModal = document.getElementById('biteSlipModal');
+
+  function slipVal(value) {
+    if (value === null || value === undefined) return '—';
+    const text = String(value).trim();
+    return text === '' ? '—' : text;
+  }
+
+  function setSlipText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = slipVal(value);
+  }
+
+  function slipDateFmt(dateInput) {
+    if (!dateInput) return '—';
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (isNaN(d.getTime())) return String(dateInput);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function slipDateTimeFmt(dateInput) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function slipRefId(rec) {
+    return slipVal(rec.referralId || rec.referralCode || rec.code);
+  }
+
+  function slipUrgency(rec) {
+    if (rec.category === 'Category III' || rec.rig) return 'URGENT — Immediate ABTC referral';
+    if (rec.category === 'Category II') return 'Prompt — same-day evaluation';
+    return 'Routine — standard PEP schedule';
+  }
+
+  function adminRenderBiteSlip(rec) {
+    if (!rec) return;
+
+    setSlipText('slipReferralId', slipRefId(rec));
+    setSlipText('slipIssued', slipDateTimeFmt(new Date()));
+    setSlipText('slipStatus', rec.referralStatus || rec.pepStatus);
+
+    setSlipText('slipName', rec.name);
+    setSlipText('slipAge', (rec.age !== null && rec.age !== undefined && rec.age !== '') ? `${rec.age} yrs` : '—');
+    setSlipText('slipSex', rec.sex);
+    setSlipText('slipContact', rec.contact);
+    setSlipText('slipAddress', rec.address || (rec.purok ? `Purok ${rec.purok}` : ''));
+
+    setSlipText('slipBiteDate', slipDateFmt(rec.biteDate));
+    setSlipText('slipAnimal', rec.animal);
+    let animalStatus = slipVal(rec.animalStatus);
+    if (typeof rec.animalVaccinated === 'boolean') {
+      animalStatus += ` · Vaccinated: ${rec.animalVaccinated ? 'Yes' : 'No'}`;
+    }
+    setSlipText('slipAnimalStatus', animalStatus);
+    setSlipText('slipWoundLocation', rec.woundLocation);
+    setSlipText('slipWoundCare', rec.woundCare);
+    setSlipText('slipRig', rec.rig ? 'Given (Yes)' : 'Not given (No)');
+
+    const badge = document.getElementById('slipCategoryBadge');
+    if (badge) {
+      const isHighRisk = rec.category === 'Category III';
+      badge.textContent = slipVal(rec.category);
+      badge.className = `slip-category${isHighRisk ? ' high-risk' : ''}`;
+    }
+
+    setSlipText('slipDestination', rec.referredTo);
+    setSlipText('slipUrgency', slipUrgency(rec));
+    setSlipText('slipReferredBy', rec.referredBy);
+    setSlipText('slipReferDate', slipDateFmt(rec.referDate));
+    setSlipText('slipReason', rec.reasonForReferral || rec.reason);
+    setSlipText('slipPepDoses', (Array.isArray(rec.doses) && rec.doses.length) ? rec.doses.join(', ') : '—');
+    setSlipText('slipNextPep', slipDateFmt(rec.nextPepDate));
+
+    setSlipText('slipStubName', rec.name);
+    setSlipText('slipStubRef', slipRefId(rec));
+    setSlipText('slipStubFacility', rec.referredTo);
+
+    const refId = slipRefId(rec);
+    const payload = `${refId}|${slipVal(rec.code)}|${slipVal(rec.name)}`;
+    const qrHost = document.getElementById('slipQrCode');
+    const fallback = document.getElementById('slipQrFallback');
+    if (fallback) fallback.textContent = `Referral Code: ${refId}`;
+    if (qrHost) {
+      qrHost.innerHTML = '';
+      qrHost.setAttribute('aria-label', `Referral validation code ${refId}`);
+      if (typeof window.QRCode === 'function') {
+        try {
+          new window.QRCode(qrHost, {
+            text: payload,
+            width: 132,
+            height: 132,
+            colorDark: '#0f2a4a',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
+          });
+        } catch (err) {
+          qrHost.innerHTML = '';
+        }
+      }
+    }
+  }
+
+  function adminOpenBiteSlip(rec) {
+    if (!biteSlipModal) return;
+    adminRenderBiteSlip(rec);
+    biteSlipModal.style.display = 'flex';
+  }
+
+  function adminCloseBiteSlip() {
+    if (biteSlipModal) biteSlipModal.style.display = 'none';
+  }
+
+  function adminPrintBiteSlip() {
+    const pageStyle = document.createElement('style');
+    pageStyle.id = 'slipPrintPageStyle';
+    pageStyle.textContent = '@media print { @page { size: A4 portrait; margin: 10mm; } }';
+    document.head.appendChild(pageStyle);
+    document.body.classList.add('printing-slip');
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      document.body.classList.remove('printing-slip');
+      if (pageStyle.parentNode) pageStyle.parentNode.removeChild(pageStyle);
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  }
+
+  const closeBiteSlipBtn = document.getElementById('closeBiteSlipBtn');
+  if (closeBiteSlipBtn) closeBiteSlipBtn.addEventListener('click', adminCloseBiteSlip);
+  const printBiteSlipBtn = document.getElementById('printBiteSlipBtn');
+  if (printBiteSlipBtn) printBiteSlipBtn.addEventListener('click', adminPrintBiteSlip);
+  if (biteSlipModal) {
+    biteSlipModal.addEventListener('click', function(e) {
+      if (e.target === biteSlipModal) adminCloseBiteSlip();
+    });
+  }
+
+  function bitePepStatusPill(pepStatus) {
+    const s = slipVal(pepStatus);
+    const cls = s === 'Complete' ? 'status-green' : (s === 'Due' ? 'status-red' : 'status-yellow');
+    return `<span class="status-pill ${cls}">• ${s}</span>`;
+  }
+
+  function referralStatusPill(status) {
+    const s = slipVal(status);
+    const cls = s === 'Accepted' ? 'status-green' : (s === 'Rejected' ? 'status-red' : 'status-yellow');
+    return `<span class="status-pill ${cls}">• ${s}</span>`;
+  }
+
+  function categoryPill(category) {
+    const s = slipVal(category);
+    const isHighRisk = s === 'Category III';
+    return `<span class="cat-pill${isHighRisk ? ' cat-high' : ''}">${s}</span>`;
+  }
+
+  function renderBiteSection(purokKey) {
+    const section = document.getElementById('animal-bite-section');
+    if (!section) return;
+
+    currentBitePurokKey = purokKey || 'all';
+    const isAll = currentBitePurokKey === 'all';
+    const filterKey = (r) => (isAll ? true : r.purokKey === currentBitePurokKey);
+
+    const bites = (typeof getAnimalBiteRecords === 'function' ? getAnimalBiteRecords() : [])
+      .filter(r => filterKey(r));
+    const referrals = (typeof getReferralRecords === 'function' ? getReferralRecords() : [])
+      .filter(r => filterKey(r));
+
+    const dueCount = bites.filter(r => r.pepStatus === 'Due').length;
+    const referredCount = bites.filter(r => r.pepStatus === 'Referred' || !!r.referredTo).length;
+    const completedCount = bites.filter(r => r.pepStatus === 'Complete').length;
+
+    const subLabel = isAll ? 'across all puroks' : `in Purok ${purokData[currentBitePurokKey].name}`;
+    document.getElementById('biteStatTotal').textContent = String(bites.length);
+    document.getElementById('biteStatTotalSub').textContent = `${bites.length} bite cases ${subLabel}`;
+    document.getElementById('biteStatDue').textContent = String(dueCount);
+    document.getElementById('biteStatDueSub').textContent = `${dueCount} bite cases currently due`;
+    document.getElementById('biteStatReferred').textContent = String(referredCount);
+    document.getElementById('biteStatReferredSub').textContent = `${referredCount} cases referred to ABTC`;
+    document.getElementById('biteStatComplete').textContent = String(completedCount);
+    document.getElementById('biteStatCompleteSub').textContent = `${completedCount} cases with full PEP`;
+
+    document.getElementById('biteRegistryCount').textContent = `${bites.length} entries`;
+    const biteTbody = document.getElementById('biteRegistryBody');
+    biteTbody.innerHTML = '';
+    if (bites.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = `<td colspan="11" class="purok-empty">No animal bite records for the current filter.</td>`;
+      biteTbody.appendChild(emptyTr);
+    }
+    bites.forEach(rec => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="person-name"><strong>${rec.name}</strong><br><small style="color:#64748b;">${rec.code}</small></td>
+        <td>${(rec.age !== null && rec.age !== undefined && rec.age !== '') ? `${rec.age} yrs` : '—'} · ${slipVal(rec.sex)}</td>
+        <td>${slipVal(rec.purok)}</td>
+        <td>${slipDateFmt(rec.biteDate)}</td>
+        <td>${slipVal(rec.animal)}</td>
+        <td>${categoryPill(rec.category)}</td>
+        <td>${rec.rig ? 'Yes' : 'No'}</td>
+        <td>${bitePepStatusPill(rec.pepStatus)}</td>
+        <td style="font-size: 12px; color: #64748b;">${slipDateFmt(rec.nextPepDate)}</td>
+        <td>${slipVal(rec.referredTo)}</td>
+        <td>
+          <div class="actions-cell">
+            <button type="button" class="btn-tbl-action btn-tbl-slip" data-code="${rec.code}"><i class="fa-solid fa-id-card"></i> View Slip</button>
+          </div>
+        </td>
+      `;
+      biteTbody.appendChild(tr);
+    });
+
+    document.getElementById('referralLogCount').textContent = `${referrals.length} entries`;
+    const refTbody = document.getElementById('referralLogBody');
+    refTbody.innerHTML = '';
+    if (referrals.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = `<td colspan="8" class="purok-empty">No referral records for the current filter.</td>`;
+      refTbody.appendChild(emptyTr);
+    }
+    referrals.forEach(rec => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="person-name"><strong>${rec.name}</strong><br><small style="color:#64748b;">${rec.code}</small></td>
+        <td>${slipVal(rec.patientType)}</td>
+        <td>${slipVal(rec.purok)}</td>
+        <td>${slipVal(rec.referredBy)}</td>
+        <td>${slipDateFmt(rec.referDate)}</td>
+        <td>${slipVal(rec.referredTo)}</td>
+        <td>${slipVal(rec.reason)}</td>
+        <td>${referralStatusPill(rec.referralStatus)}</td>
+      `;
+      refTbody.appendChild(tr);
+    });
+  }
+
+  // Bite registry "View Slip" action (delegated)
+  const biteRegistryBody = document.getElementById('biteRegistryBody');
+  if (biteRegistryBody) {
+    biteRegistryBody.addEventListener('click', function(e) {
+      const btn = e.target.closest('.btn-tbl-slip');
+      if (!btn) return;
+      const code = btn.getAttribute('data-code');
+      const rec = (typeof getAnimalBiteRecords === 'function' ? getAnimalBiteRecords() : []).find(r => r.code === code);
+      if (rec) adminOpenBiteSlip(rec);
+    });
+  }
+
+  // Bite section purok filter
+  const biteSectionPicker = document.getElementById('biteSectionPurokFilter');
+  if (biteSectionPicker) {
+    biteSectionPicker.innerHTML = '<option value="all">All Puroks</option>' +
+      Object.keys(purokData).map(k => `<option value="${k}">${purokData[k].name}</option>`).join('');
+    biteSectionPicker.addEventListener('change', function() {
+      renderBiteSection(this.value);
+    });
+  }
+
+  // Existing Animal Bite & Referral stat card jumps to the new section
+  const statBitesCard = document.getElementById('statBitesCard');
+  if (statBitesCard) {
+    statBitesCard.addEventListener('click', function() {
+      showSection('animal-bite');
+    });
   }
 
   // Purok filter tabs
@@ -1600,6 +1885,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Escape') return;
+    const slipModal = document.getElementById('biteSlipModal');
+    if (slipModal && slipModal.style.display === 'flex') {
+      adminCloseBiteSlip();
+      return;
+    }
     const detailModal = document.getElementById('recordDetailModal');
     if (detailModal && detailModal.style.display === 'flex') {
       closeRecordDetail();
@@ -2024,6 +2314,7 @@ document.addEventListener('DOMContentLoaded', () => {
   purokTabs.forEach(t => t.classList.remove('active'));
   if (purokMasterFilter) purokMasterFilter.value = 'all';
   renderPurok('all');
+  renderBiteSection('all');
   renderAnalytics();
   updateClock();
   setInterval(updateClock, 1000);

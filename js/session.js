@@ -147,14 +147,14 @@ function validateSession(requiredUserType = null) {
   
   if (!session) {
     // No session, redirect to login
-    window.location.href = 'login.html';
+    window.location.href = 'index.html';
     return false;
   }
   
   if (requiredUserType && session.userType !== requiredUserType) {
     // Wrong user type for this page
     if (requiredUserType === 'admin') {
-      window.location.href = 'dashboard.html'; // BHW trying to access admin
+      window.location.href = 'home.html'; // BHW trying to access admin
     } else {
       window.location.href = 'admin.html'; // Admin trying to access BHW dashboard
     }

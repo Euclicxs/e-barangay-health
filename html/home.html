@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home - e-Barangay Health</title>
+  <link rel="stylesheet" href="../css/ui.css?v=20260918b">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- SIDEBAR CONTAINER -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
+        </div>
+        <div class="brand-text">
+          <h2>E-Barangay <span>Health</span></h2>
+          <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
+        </div>
+      </div>
+      <div class="menu-section">
+        <span class="menu-title">MAIN MENU</span>
+        <ul class="menu-list">
+          <li>
+            <a href="home.html">
+              <i class="fa-solid fa-house"></i>
+              <span>Home</span>
+            </a>
+          </li>
+          <li>
+            <a href="children.html">
+              <i class="fa-solid fa-child"></i>
+              <span>Children</span>
+            </a>
+          </li>
+          <li>
+            <a href="mothers.html">
+              <i class="fa-solid fa-person-pregnant"></i>
+              <span>Mothers</span>
+            </a>
+          </li>
+          <li>
+            <a href="bites.html">
+              <i class="fa-solid fa-paw"></i>
+              <span>Bites &amp; Referrals</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">MANAGEMENT</span>
+        <ul class="menu-list">
+          <li>
+            <a href="reports.html">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>Reports</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="avatar" id="userAvatar"></div>
+          <div class="user-info">
+            <h4 id="userNameDisplay"></h4>
+            <p id="userAssignedPuroks" class="user-puroks"></p>
+          </div>
+        </div>
+        <button class="btn-logout"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      <!-- TOP BAR -->
+      <header class="top-header">
+        <div class="header-right" style="margin-left: auto;">
+          <div class="location-tag">
+            <i class="fa-solid fa-location-dot"></i> Brgy. Poblacion, Matanao
+          </div>
+          <div class="icon-btn"><i class="fa-solid fa-bell"></i></div>
+          <div class="time-display">
+            <span class="time" id="clock-time"></span>
+            <span class="date" id="clock-date"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- BLOCK 1: GREETING -->
+      <section class="greeting-hero">
+        <h1 id="greetingLine">Hello!</h1>
+        <p id="greetingSubtitle">Here is what needs your attention today.</p>
+      </section>
+
+      <!-- BLOCK 2: NEEDS ATTENTION -->
+      <section class="needs-attention">
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-triangle-exclamation"></i> Needs attention</h3>
+            <span class="entries-count" id="needsAttentionCount"></span>
+          </div>
+          <ul class="na-list" id="needsAttentionList"></ul>
+        </div>
+      </section>
+
+      <!-- BLOCK 3: THIS MONTH STRIP -->
+      <section class="this-month-strip" id="thisMonthStrip" aria-label="This month summary">
+        <div class="tm-chip">
+          <div class="tm-icon"><i class="fa-solid fa-child"></i></div>
+          <div>
+            <strong id="tmChildrenCount">0</strong>
+            <span id="tmChildrenText">Children</span>
+          </div>
+        </div>
+        <div class="tm-chip">
+          <div class="tm-icon"><i class="fa-solid fa-person-pregnant"></i></div>
+          <div>
+            <strong id="tmMothersCount">0</strong>
+            <span id="tmMothersText">Mothers</span>
+          </div>
+        </div>
+        <div class="tm-chip">
+          <div class="tm-icon"><i class="fa-solid fa-paw"></i></div>
+          <div>
+            <strong id="tmBitesCount">0</strong>
+            <span id="tmBitesText">Bites &amp; referrals</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- BLOCK 4: NAVIGATION TILES -->
+      <section class="nav-tiles" id="navTiles">
+        <a class="nav-tile" href="children.html">
+          <div class="nt-icon"><i class="fa-solid fa-child"></i></div>
+          <h3>Children</h3>
+          <p>Immunization records</p>
+          <span class="nt-count" id="tileChildrenCount">0</span>
+        </a>
+        <a class="nav-tile" href="mothers.html">
+          <div class="nt-icon"><i class="fa-solid fa-person-pregnant"></i></div>
+          <h3>Mothers</h3>
+          <p>Prenatal &amp; maternal care</p>
+          <span class="nt-count" id="tileMothersCount">0</span>
+        </a>
+        <a class="nav-tile" href="bites.html">
+          <div class="nt-icon"><i class="fa-solid fa-paw"></i></div>
+          <h3>Bites &amp; Referrals</h3>
+          <p>Anti-rabies &amp; referral log</p>
+          <span class="nt-count" id="tileBitesCount">0</span>
+        </a>
+        <a class="nav-tile" href="reports.html">
+          <div class="nt-icon"><i class="fa-solid fa-chart-line"></i></div>
+          <h3>Reports</h3>
+          <p>Exports &amp; summaries</p>
+          <span class="nt-count" aria-hidden="true"></span>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <!-- RECORD DETAIL MODAL (the single surviving modal) -->
+  <div id="recordDetailModal" class="modal">
+    <div class="modal-content record-detail-modal">
+      <div class="modal-header">
+        <div class="modal-title-box">
+          <div class="modal-icon" id="recordDetailIcon" style="background: #06b6d4;"><i class="fa-solid fa-child"></i></div>
+          <div>
+            <h2 id="recordDetailName">Record</h2>
+            <p id="recordDetailMeta">Health record details</p>
+          </div>
+        </div>
+        <button type="button" class="close-btn" id="closeRecordDetailBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="recordDetailBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/navigation.js?v=20260918b"></script>
+  <script src="../js/session.js?v=20260918b"></script>
+  <script src="../js/credentials.js?v=20260918b"></script>
+  <script src="../js/purok-data.js?v=20260918b"></script>
+  <script src="../js/dashboard.js?v=20260918b"></script>
+</body>
+</html>

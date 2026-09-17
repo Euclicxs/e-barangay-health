@@ -5,12 +5,12 @@
  * 
  * Purpose: Surface counterexamples demonstrating sidebar structure inconsistencies
  * 
- * Bug Condition 2: child.html and maternal.html use `.brand` class
- * instead of the standard `.sidebar-header` class used in dashboard.html
+ * Bug Condition 2: children.html and mothers.html use `.brand` class
+ * instead of the standard `.sidebar-header` class used in home.html
  * 
  * Expected Outcome: Tests FAIL on unfixed code
- * - child.html has `.brand` instead of `.sidebar-header` → FAIL
- * - maternal.html has `.brand` instead of `.sidebar-header` → FAIL
+ * - children.html has `.brand` instead of `.sidebar-header` → FAIL
+ * - mothers.html has `.brand` instead of `.sidebar-header` → FAIL
  * 
  * After fix: Tests PASS confirming consistent structure
  */
@@ -42,15 +42,15 @@ function loadHTML(filename) {
 }
 
 /**
- * Test: child.html sidebar uses .sidebar-header class (not .brand)
+ * Test: children.html sidebar uses .sidebar-header class (not .brand)
  * 
- * **Bug Condition**: On unfixed code, child.html uses `.brand` class
+ * **Bug Condition**: On unfixed code, children.html uses `.brand` class
  * **Expected**: Test FAILS on unfixed code, PASSES after fix
  */
 function testChildSidebarStructure() {
-  console.log(`\n${BOLD}Test 1: child.html sidebar structure${RESET}`);
+  console.log(`\n${BOLD}Test 1: children.html sidebar structure${RESET}`);
   
-  const doc = loadHTML('child.html');
+  const doc = loadHTML('children.html');
   const sidebar = doc.querySelector('.sidebar');
   
   if (!sidebar) {
@@ -62,28 +62,28 @@ function testChildSidebarStructure() {
   const brandDiv = sidebar.querySelector('.brand');
   
   if (sidebarHeader) {
-    console.log(`${GREEN}✓ PASS${RESET}: child.html uses .sidebar-header class`);
+    console.log(`${GREEN}✓ PASS${RESET}: children.html uses .sidebar-header class`);
     return true;
   } else {
-    console.log(`${RED}✗ FAIL${RESET}: child.html does NOT have .sidebar-header class`);
+    console.log(`${RED}✗ FAIL${RESET}: children.html does NOT have .sidebar-header class`);
     if (brandDiv) {
       console.log(`${YELLOW}  → Counterexample: Uses .brand class instead${RESET}`);
-      console.log(`${YELLOW}  → Location: html/child.html, line ~16${RESET}`);
+      console.log(`${YELLOW}  → Location: html/children.html, line ~16${RESET}`);
     }
     return false;
   }
 }
 
 /**
- * Test: maternal.html sidebar uses .sidebar-header class (not .brand)
+ * Test: mothers.html sidebar uses .sidebar-header class (not .brand)
  * 
- * **Bug Condition**: On unfixed code, maternal.html uses `.brand` class
+ * **Bug Condition**: On unfixed code, mothers.html uses `.brand` class
  * **Expected**: Test FAILS on unfixed code, PASSES after fix
  */
 function testMaternalSidebarStructure() {
-  console.log(`\n${BOLD}Test 2: maternal.html sidebar structure${RESET}`);
+  console.log(`\n${BOLD}Test 2: mothers.html sidebar structure${RESET}`);
   
-  const doc = loadHTML('maternal.html');
+  const doc = loadHTML('mothers.html');
   const sidebar = doc.querySelector('.sidebar');
   
   if (!sidebar) {
@@ -95,13 +95,13 @@ function testMaternalSidebarStructure() {
   const brandDiv = sidebar.querySelector('.brand');
   
   if (sidebarHeader) {
-    console.log(`${GREEN}✓ PASS${RESET}: maternal.html uses .sidebar-header class`);
+    console.log(`${GREEN}✓ PASS${RESET}: mothers.html uses .sidebar-header class`);
     return true;
   } else {
-    console.log(`${RED}✗ FAIL${RESET}: maternal.html does NOT have .sidebar-header class`);
+    console.log(`${RED}✗ FAIL${RESET}: mothers.html does NOT have .sidebar-header class`);
     if (brandDiv) {
       console.log(`${YELLOW}  → Counterexample: Uses .brand class instead${RESET}`);
-      console.log(`${YELLOW}  → Location: html/maternal.html, line ~17${RESET}`);
+      console.log(`${YELLOW}  → Location: html/mothers.html, line ~17${RESET}`);
     }
     return false;
   }
@@ -119,7 +119,7 @@ function testMaternalSidebarStructure() {
 function testConsistentSidebarLogoClass() {
   console.log(`\n${BOLD}Test 3: Consistent sidebar logo class across all pages${RESET}`);
   
-  const pages = ['child.html', 'maternal.html'];
+  const pages = ['children.html', 'mothers.html'];
   const results = [];
   
   for (const page of pages) {
@@ -168,7 +168,7 @@ function testConsistentSidebarLogoClass() {
 function testSidebarTextStructure() {
   console.log(`\n${BOLD}Test 4: Sidebar text container structure${RESET}`);
   
-  const pages = ['child.html', 'maternal.html'];
+  const pages = ['children.html', 'mothers.html'];
   const results = [];
   
   for (const page of pages) {
@@ -219,8 +219,8 @@ console.log(`${RED}Failed: ${failCount}${RESET}`);
 
 if (failCount > 0) {
   console.log(`\n${YELLOW}${BOLD}Counterexamples Documented:${RESET}`);
-  console.log(`${YELLOW}• child.html uses .brand instead of .sidebar-header${RESET}`);
-  console.log(`${YELLOW}• maternal.html uses .brand instead of .sidebar-header${RESET}`);
+  console.log(`${YELLOW}• children.html uses .brand instead of .sidebar-header${RESET}`);
+  console.log(`${YELLOW}• mothers.html uses .brand instead of .sidebar-header${RESET}`);
   console.log(`${YELLOW}• Logo containers use .brand-logo instead of .sidebar-logo${RESET}`);
   console.log(`\n${YELLOW}✓ Bug confirmed: Sidebar structure is inconsistent across pages${RESET}`);
 }

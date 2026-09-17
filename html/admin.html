@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard - E-Barangay Health System</title>
-  <link rel="stylesheet" href="../css/admin.css?v=20260912b">
+  <link rel="stylesheet" href="../css/ui.css?v=20260918a">
+  <link rel="stylesheet" href="../css/admin.css?v=20260917c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 </head>
@@ -54,6 +55,12 @@
             <a href="#" class="nav-link" data-section="data-analytics">
               <i class="fa-solid fa-chart-pie"></i>
               <span>Data Analytics</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-link" data-section="animal-bite">
+              <i class="fa-solid fa-paw"></i>
+              <span>Animal Bite &amp; Referral</span>
             </a>
           </li>
         </ul>
@@ -273,6 +280,13 @@
             <div>
               <h3>Assigned BHWs</h3>
               <p id="stat-bhws-sub">—</p>
+            </div>
+          </div>
+          <div class="purok-stat-card purok-stat-card-clickable" id="statBitesCard" title="Open Animal Bite &amp; Referral">
+            <h2 id="stat-bites" class="text-red">0</h2>
+            <div>
+              <h3>Animal Bite &amp; Referral</h3>
+              <p id="stat-bites-sub">0 bites · 0 referrals</p>
             </div>
           </div>
         </div>
@@ -508,6 +522,108 @@
 
       </section>
 
+      <!-- ANIMAL BITE & REFERRAL SECTION -->
+      <section id="animal-bite-section" class="content-section no-print">
+        <div class="section-header">
+          <h1><i class="fa-solid fa-paw"></i> Animal Bite &amp; Referral</h1>
+          <p>Rabies post-exposure cases and referral log — Brgy. Poblacion, Matanao</p>
+          <div class="masterlist-toolbar">
+            <select id="biteSectionPurokFilter" class="purok-master-filter" title="Filter animal bite registry">
+              <option value="all">All Puroks</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- BITE SUMMARY CARDS -->
+        <div class="purok-stats-grid">
+          <div class="purok-stat-card">
+            <h2 id="biteStatTotal" class="text-red">0</h2>
+            <div>
+              <h3>Total Animal Bites</h3>
+              <p id="biteStatTotalSub">0 total bite cases</p>
+            </div>
+          </div>
+          <div class="purok-stat-card">
+            <h2 id="biteStatDue" class="text-yellow">0</h2>
+            <div>
+              <h3>Due for PEP</h3>
+              <p id="biteStatDueSub">0 bite cases currently due</p>
+            </div>
+          </div>
+          <div class="purok-stat-card">
+            <h2 id="biteStatReferred" class="text-blue">0</h2>
+            <div>
+              <h3>Referred</h3>
+              <p id="biteStatReferredSub">0 cases referred to ABTC</p>
+            </div>
+          </div>
+          <div class="purok-stat-card">
+            <h2 id="biteStatComplete" class="text-cyan">0</h2>
+            <div>
+              <h3>Completed PEP</h3>
+              <p id="biteStatCompleteSub">0 cases with full PEP</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ANIMAL BITE REGISTRY -->
+        <div class="content-card table-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-paw"></i> Animal Bite Registry</h3>
+            <span class="entries-count" id="biteRegistryCount">0 entries</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Age / Sex</th>
+                  <th>Purok</th>
+                  <th>Bite Date</th>
+                  <th>Animal</th>
+                  <th>Category</th>
+                  <th>RIG</th>
+                  <th>PEP Status</th>
+                  <th>Next PEP</th>
+                  <th>Referral Destination</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="biteRegistryBody">
+                <!-- Populated by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- REFERRAL LOG -->
+        <div class="content-card table-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-arrow-up-right-dots"></i> Referral Log</h3>
+            <span class="entries-count" id="referralLogCount">0 entries</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Type</th>
+                  <th>Purok</th>
+                  <th>Referred By</th>
+                  <th>Refer Date</th>
+                  <th>Facility</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="referralLogBody">
+                <!-- Populated by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -648,6 +764,94 @@
     </div>
   </div>
 
+  <!-- OFFICIAL ANIMAL BITE REFERRAL SLIP MODAL -->
+  <div id="biteSlipModal" class="modal slip-modal" role="dialog" aria-modal="true" aria-labelledby="slipTitle">
+    <div class="slip-wrap">
+      <article class="slip-document" id="biteSlipDocument">
+        <header class="slip-head">
+          <p class="slip-republic">Republic of the Philippines &mdash; Department of Health</p>
+          <h1 class="slip-facility">BARANGAY HEALTH CENTER POBLACION</h1>
+          <p class="slip-locale">Matanao, Davao del Sur &mdash; Brgy. Poblacion</p>
+          <h2 class="slip-title" id="slipTitle">OFFICIAL ANIMAL BITE REFERRAL SLIP</h2>
+          <p class="slip-subtitle">DOH Animal Bite Treatment Center Referral</p>
+          <hr class="slip-rule">
+        </header>
+
+        <div class="slip-meta">
+          <div class="slip-meta-item"><span class="slip-label">Referral ID</span><strong id="slipReferralId">&mdash;</strong></div>
+          <div class="slip-meta-item"><span class="slip-label">Issued</span><span id="slipIssued">&mdash;</span></div>
+          <div class="slip-meta-item"><span class="slip-label">Referral Status</span><span id="slipStatus" class="slip-status-chip">&mdash;</span></div>
+        </div>
+
+        <div class="slip-columns">
+          <section class="slip-section">
+            <h3 class="slip-section-title">PATIENT DETAILS</h3>
+            <dl class="slip-dl">
+              <div><dt>Full Name</dt><dd id="slipName">&mdash;</dd></div>
+              <div><dt>Age</dt><dd id="slipAge">&mdash;</dd></div>
+              <div><dt>Sex</dt><dd id="slipSex">&mdash;</dd></div>
+              <div><dt>Contact Number</dt><dd id="slipContact">&mdash;</dd></div>
+              <div><dt>Purok / Address</dt><dd id="slipAddress">&mdash;</dd></div>
+            </dl>
+          </section>
+          <section class="slip-section">
+            <h3 class="slip-section-title">CLINICAL ASSESSMENT</h3>
+            <dl class="slip-dl">
+              <div><dt>Incident / Bite Date</dt><dd id="slipBiteDate">&mdash;</dd></div>
+              <div><dt>Animal</dt><dd id="slipAnimal">&mdash;</dd></div>
+              <div><dt>Animal Status</dt><dd id="slipAnimalStatus">&mdash;</dd></div>
+              <div><dt>Wound Location</dt><dd id="slipWoundLocation">&mdash;</dd></div>
+              <div><dt>Wound Care</dt><dd id="slipWoundCare">&mdash;</dd></div>
+              <div><dt>RIG Status</dt><dd id="slipRig">&mdash;</dd></div>
+            </dl>
+            <div class="slip-category" id="slipCategoryBadge">&mdash;</div>
+          </section>
+        </div>
+
+        <section class="slip-referral">
+          <h3 class="slip-section-title">REFERRAL DESTINATION &amp; URGENCY</h3>
+          <div class="slip-referral-grid">
+            <div><span class="slip-label">Referred Facility</span><strong id="slipDestination">&mdash;</strong></div>
+            <div><span class="slip-label">Urgency</span><strong id="slipUrgency">&mdash;</strong></div>
+            <div><span class="slip-label">Referring BHW</span><strong id="slipReferredBy">&mdash;</strong></div>
+            <div><span class="slip-label">Referral Date</span><strong id="slipReferDate">&mdash;</strong></div>
+          </div>
+          <p class="slip-reason"><span class="slip-label">Reason / Notes:</span> <span id="slipReason">&mdash;</span></p>
+          <p class="slip-pep"><span class="slip-label">PEP Doses Received:</span> <span id="slipPepDoses">&mdash;</span> &nbsp;|&nbsp; <span class="slip-label">Next Dose:</span> <span id="slipNextPep">&mdash;</span></p>
+        </section>
+
+        <div class="slip-lower">
+          <section class="slip-panel slip-panel-left">
+            <h3 class="slip-section-title">SCAN VIA SUPER CENTER PORTAL TO VALIDATE INJECTION</h3>
+            <div class="slip-qr">
+              <div class="slip-qr-code" id="slipQrCode" aria-hidden="true"></div>
+              <p class="slip-qr-fallback" id="slipQrFallback">Referral Code: &mdash;</p>
+            </div>
+          </section>
+          <section class="slip-panel slip-panel-right">
+            <h3 class="slip-section-title">RETURN STUB</h3>
+            <div class="slip-stub">
+              <p>Patient: <span class="slip-fill" id="slipStubName"></span></p>
+              <p>Referral ID: <span class="slip-fill" id="slipStubRef"></span></p>
+              <p>Facility: <span class="slip-fill" id="slipStubFacility"></span></p>
+              <p class="slip-stub-note">Received by / Date / Time: ______________________</p>
+              <p class="slip-stub-note">Signature over printed name</p>
+            </div>
+          </section>
+        </div>
+
+        <footer class="slip-footer">
+          <p>This referral slip is system-generated by the E-Barangay Health System. Validity may be confirmed using the referral code above. Unauthorized alteration voids this document.</p>
+        </footer>
+      </article>
+
+      <div class="slip-actions no-print">
+        <button type="button" class="btn-cancel" id="closeBiteSlipBtn">Close</button>
+        <button type="button" class="btn-save" id="printBiteSlipBtn"><i class="fa-solid fa-print"></i> Print / Save as PDF</button>
+      </div>
+    </div>
+  </div>
+
   <!-- RECORD DETAIL MODAL (remaining vaccines / injections per person) -->
   <div id="recordDetailModal" class="modal">
     <div class="modal-content record-detail-modal">
@@ -669,9 +873,10 @@
     </div>
   </div>
 
-  <script src="../js/credentials.js?v=20260912b"></script>
-  <script src="../js/session.js?v=20260912b"></script>
-  <script src="../js/purok-data.js?v=20260912b"></script>
-  <script src="../js/admin.js?v=20260912b"></script>
+  <script src="../js/credentials.js?v=20260917c"></script>
+  <script src="../js/session.js?v=20260917c"></script>
+  <script src="../js/purok-data.js?v=20260917c"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="../js/admin.js?v=20260917c"></script>
 </body>
 </html>

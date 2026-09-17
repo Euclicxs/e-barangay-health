@@ -1,7 +1,7 @@
 /**
  * Animal Bite & Referral Module Tests
  *
- * Verifies the bite-referral.html module renders data, computes PEP/referral
+ * Verifies the bites.html module renders data, computes PEP/referral
  * status summaries, switches tabs, opens encode/view/update modals, and scopes
  * records to the logged-in BHW's assigned puroks.
  */
@@ -16,7 +16,7 @@ let testsFailed = 0;
 const failures = [];
 
 function buildWindowHarness(assignedPuroks) {
-  const htmlPath = path.join(__dirname, '../html/bite-referral.html');
+  const htmlPath = path.join(__dirname, '../html/bites.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
   const dom = new JSDOM(htmlContent, {
@@ -243,20 +243,21 @@ function runTests() {
     }
   });
 
-  test('View bite modal populates details for a clicked record', () => {
+  test('Animal bite record opens the dedicated official referral slip', () => {
     const { dom, document, window } = buildWindowHarness(null);
     try {
       const nameEl = document.querySelector('#biteTbody .clickable-name[data-code]');
       expect(nameEl).not.toBeNull();
 
       const firstCode = nameEl.getAttribute('data-code');
-      const modal = document.getElementById('recordDetailModal');
+      const firstName = nameEl.textContent;
       nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
 
-      expect(modal.style.display).toBe('flex');
-      expect(document.getElementById('recordDetailName').textContent.length).toBeGreaterThan(0);
-      expect(document.getElementById('recordDetailMeta').textContent).toContain(firstCode);
-      expect(document.getElementById('recordDetailBody').innerHTML).toContain('PEP');
+      expect(document.getElementById('biteSlipModal').style.display).toBe('flex');
+      expect(document.getElementById('biteSlipDocument')).not.toBeNull();
+      expect(document.getElementById('slipName').textContent).toBe(firstName);
+      expect(document.getElementById('slipReferralId').textContent).toContain(firstCode);
+      expect(document.getElementById('slipQrFallback').textContent).toContain(firstCode);
     } finally {
       dom.window.close();
     }
@@ -317,16 +318,94 @@ function runTests() {
   });
 
   test('Purok scoping limits bite/referral records to assigned puroks', () => {
-    const { dom, document } = buildWindowHarness(['acacia']);
+    const { dom, document } = buildWindowHarness(['santoninovillage']);
     try {
-      expect(document.getElementById('biteTabCount').textContent).toBe('2');
+      expect(document.getElementById('biteTabCount').textContent).toBe('1');
       expect(document.getElementById('referralTabCount').textContent).toBe('1');
 
       const biteRows = document.querySelectorAll('#biteTbody tr');
-      expect(biteRows.length).toBe(2);
+      expect(biteRows.length).toBe(1);
 
       expect(document.getElementById('biteDueCount').textContent).toBe('1');
       expect(document.getElementById('biteCompleteCount').textContent).toBe('0');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Category III bite renders the high-risk badge on the slip', () => {
+    const { dom, document, window } = buildWindowHarness(null);
+    try {
+      const rec = window.getAnimalBiteRecords().find(r => r.category === 'Category III');
+      expect(rec).not.toBeNull();
+
+      const nameEl = document.querySelector(`#biteTbody .clickable-name[data-code="${rec.code}"]`);
+      expect(nameEl).not.toBeNull();
+      nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      const badge = document.getElementById('slipCategoryBadge');
+      expect(badge.textContent).toContain('Category III');
+      expect(badge.classList.contains('high-risk')).toBe(true);
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Missing optional fields render as an em dash on the slip', () => {
+    const { dom, document, window } = buildWindowHarness(null);
+    try {
+      const nameEl = document.querySelector('#biteTbody .clickable-name[data-code]');
+      nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      // Bite records carry no woundLocation and no referDate in the dataset,
+      // so both must fall back to the em-dash placeholder.
+      expect(document.getElementById('slipWoundLocation').textContent).toBe('—');
+      expect(document.getElementById('slipReferDate').textContent).toBe('—');
+
+      const html = document.getElementById('biteSlipDocument').innerHTML;
+      expect(html).not.toContain('undefined');
+      expect(html).not.toContain('null');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Print / Save as PDF button triggers window.print without a dialog', () => {
+    const { dom, document, window } = buildWindowHarness(null);
+    try {
+      let printed = false;
+      Object.defineProperty(window, 'print', {
+        value: () => { printed = true; },
+        writable: true,
+        configurable: true
+      });
+
+      const nameEl = document.querySelector('#biteTbody .clickable-name[data-code]');
+      nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      const printBtn = document.getElementById('printBiteSlipBtn');
+      expect(printBtn).not.toBeNull();
+      printBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      expect(printed).toBe(true);
+      expect(document.body.classList.contains('printing-slip')).toBe(true);
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Referral records keep the generic record-detail modal (no slip)', () => {
+    const { dom, document, window } = buildWindowHarness(null);
+    try {
+      const referralTab = document.querySelector('.module-tab[data-tab="referral-panel"]');
+      referralTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      const nameEl = document.querySelector('#referralTbody .clickable-name[data-code]');
+      nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
+
+      expect(document.getElementById('recordDetailModal').style.display).toBe('flex');
+      expect(document.getElementById('biteSlipModal').style.display).not.toBe('flex');
+      expect(document.getElementById('recordDetailBody').innerHTML).toContain('Facility');
     } finally {
       dom.window.close();
     }

@@ -1,14 +1,13 @@
 /**
- * Bug Condition Exploration Tests for Dashboard Stat Card Modal Functionality
- * 
- * **UPDATED**: After fix implementation, these tests now PASS on fixed code
- * Success confirms that the bug has been resolved
- * 
- * **Purpose**: Verify that stat card modals open correctly after the fix
- * **Validates**: Requirements 2.1, 2.2 from bugfix.md
- * **Property 1**: Dashboard Stat Card Modal Opening
- * 
- * **Expected Outcome**: Tests PASS - modals open and display correctly when stat cards are clicked
+ * Home Dashboard Interaction Verification
+ *
+ * **UPDATED**: The BHW home page was redesigned (greeting hero, needs-attention
+ * list, this-month strip, navigation tiles) and the legacy stat-card modals were
+ * replaced by a single record-detail modal. These tests now verify the redesigned
+ * home interactions: opening/closing the record-detail modal from a
+ * needs-attention item, keyboard dismissal, navigation tiles, and summary counts.
+ *
+ * **Expected Outcome**: Tests PASS - the redesigned home modal opens and closes correctly
  */
 
 const { JSDOM } = require('jsdom');
@@ -22,8 +21,8 @@ let currentSuite = '';
 const failures = [];
 
 function setupTest() {
-  // Load the actual dashboard.html file
-  const htmlPath = path.join(__dirname, '../html/dashboard.html');
+  // Load the actual home.html file
+  const htmlPath = path.join(__dirname, '../html/home.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
   
   // Create a JSDOM instance with the dashboard HTML
@@ -137,249 +136,143 @@ function expect(actual) {
   };
 }
 
-// Test suite for Bug Condition 1: Dashboard Stat Card Modal Functionality
+// Test suite for the redesigned BHW home page
 function runTests() {
   console.log('='.repeat(60));
-  console.log('BUG FIX VERIFICATION: Stat Card Modal Opening');
+  console.log('HOME DASHBOARD INTERACTION VERIFICATION');
   console.log('='.repeat(60));
-  console.log('These tests verify the fix is working correctly');
-  console.log('All tests should PASS on fixed code\n');
-  
-  test('Bug Test 1: Clicking stat card with data-modal="total-records" should open totalRecordsModal', () => {
-    const { dom, document, window } = setupTest();
-    
-    try {
-      // Arrange: Find the stat card element
-      const statCard = document.querySelector('.stat-card[data-modal="total-records"]');
-      const modal = document.getElementById('totalRecordsModal');
-      
-      console.log('=== Bug Test 1: Total Records Modal ===');
-      console.log('Stat card found:', !!statCard);
-      console.log('Modal found:', !!modal);
-      console.log('Modal initial display:', modal ? modal.style.display : 'N/A');
-      
-      // Pre-condition assertions
-      expect(statCard).not.toBeNull();
-      expect(modal).not.toBeNull();
-      expect(modal.style.display).not.toBe('flex'); // Modal should be hidden initially
-      
-      // Act: Simulate click on the stat card using dispatchEvent
-      const clickEvent = new window.MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        view: window
-      });
-      statCard.dispatchEvent(clickEvent);
-      
-      // Wait a moment for event handlers to execute
-      const modalDisplayAfter = modal.style.display;
-      console.log('Modal display after click:', modalDisplayAfter);
-      
-      // Assert: Modal should be visible (display: 'flex')
-      // **THIS ASSERTION IS EXPECTED TO FAIL ON UNFIXED CODE**
-      expect(modal.style.display).toBe('flex');
-      
-      // Additional assertions to verify modal functionality
-      const tableBody = document.getElementById('totalRecordsTable');
-      expect(tableBody).not.toBeNull();
-      console.log('Table body innerHTML length:', tableBody.innerHTML.length);
-      expect(tableBody.innerHTML).not.toBe(''); // Table should be populated
-    } finally {
-      dom.window.close();
-    }
-  });
-  
-  test('Bug Test 2: Clicking stat card with data-modal="overdue" should open overdueModal', () => {
-    const { dom, document, window } = setupTest();
-    
-    try {
-      // Arrange: Find the stat card element
-      const statCard = document.querySelector('.stat-card[data-modal="overdue"]');
-      const modal = document.getElementById('overdueModal');
-      
-      console.log('=== Bug Test 2: Overdue Modal ===');
-      console.log('Stat card found:', !!statCard);
-      console.log('Modal found:', !!modal);
-      console.log('Modal initial display:', modal ? modal.style.display : 'N/A');
-      
-      // Pre-condition assertions
-      expect(statCard).not.toBeNull();
-      expect(modal).not.toBeNull();
-      expect(modal.style.display).not.toBe('flex');
-      
-      // Act: Simulate click on the stat card using dispatchEvent
-      const clickEvent = new window.MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        view: window
-      });
-      statCard.dispatchEvent(clickEvent);
-      
-      const modalDisplayAfter = modal.style.display;
-      console.log('Modal display after click:', modalDisplayAfter);
-      
-      // Assert: Modal should be visible
-      // **THIS ASSERTION IS EXPECTED TO FAIL ON UNFIXED CODE**
-      expect(modal.style.display).toBe('flex');
-      
-      // Verify modal data population
-      const tableBody = document.getElementById('overdueTable');
-      expect(tableBody).not.toBeNull();
-      console.log('Table body innerHTML length:', tableBody.innerHTML.length);
-      expect(tableBody.innerHTML).not.toBe('');
-    } finally {
-      dom.window.close();
-    }
-  });
-  
-  test('Bug Test 3: Clicking stat card with data-modal="due-this-month" should open dueThisMonthModal', () => {
-    const { dom, document, window } = setupTest();
-    
-    try {
-      // Arrange: Find the stat card element
-      const statCard = document.querySelector('.stat-card[data-modal="due-this-month"]');
-      const modal = document.getElementById('dueThisMonthModal');
-      
-      console.log('=== Bug Test 3: Due This Month Modal ===');
-      console.log('Stat card found:', !!statCard);
-      console.log('Modal found:', !!modal);
-      console.log('Modal initial display:', modal ? modal.style.display : 'N/A');
-      
-      // Pre-condition assertions
-      expect(statCard).not.toBeNull();
-      expect(modal).not.toBeNull();
-      expect(modal.style.display).not.toBe('flex');
-      
-      // Act: Simulate click on the stat card using dispatchEvent
-      const clickEvent = new window.MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        view: window
-      });
-      statCard.dispatchEvent(clickEvent);
-      
-      const modalDisplayAfter = modal.style.display;
-      console.log('Modal display after click:', modalDisplayAfter);
-      
-      // Assert: Modal should be visible
-      // **THIS ASSERTION IS EXPECTED TO FAIL ON UNFIXED CODE**
-      expect(modal.style.display).toBe('flex');
-      
-      // Verify modal data population
-      const tableBody = document.getElementById('dueThisMonthTable');
-      expect(tableBody).not.toBeNull();
-      console.log('Table body innerHTML length:', tableBody.innerHTML.length);
-      expect(tableBody.innerHTML).not.toBe('');
-    } finally {
-      dom.window.close();
-    }
-  });
-  
-  test('Bug Test 4: Clicking stat card with data-modal="completed" should open completedModal', () => {
-    const { dom, document, window } = setupTest();
-    
-    try {
-      // Arrange: Find the stat card element
-      const statCard = document.querySelector('.stat-card[data-modal="completed"]');
-      const modal = document.getElementById('completedModal');
-      
-      console.log('=== Bug Test 4: Completed Modal ===');
-      console.log('Stat card found:', !!statCard);
-      console.log('Modal found:', !!modal);
-      console.log('Modal initial display:', modal ? modal.style.display : 'N/A');
-      
-      // Pre-condition assertions
-      expect(statCard).not.toBeNull();
-      expect(modal).not.toBeNull();
-      expect(modal.style.display).not.toBe('flex');
-      
-      // Act: Simulate click on the stat card using dispatchEvent
-      const clickEvent = new window.MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        view: window
-      });
-      statCard.dispatchEvent(clickEvent);
-      
-      const modalDisplayAfter = modal.style.display;
-      console.log('Modal display after click:', modalDisplayAfter);
-      
-      // Assert: Modal should be visible
-      // **THIS ASSERTION IS EXPECTED TO FAIL ON UNFIXED CODE**
-      expect(modal.style.display).toBe('flex');
-      
-      // Verify modal data population
-      const tableBody = document.getElementById('completedTable');
-      expect(tableBody).not.toBeNull();
-      console.log('Table body innerHTML length:', tableBody.innerHTML.length);
-      expect(tableBody.innerHTML).not.toBe('');
-    } finally {
-      dom.window.close();
-    }
-  });
-  
-  test('Bug Investigation: Verify click event handlers are attached to stat cards', () => {
-    const { dom, document, window } = setupTest();
-    
-    try {
-      // This test investigates whether click handlers are properly attached
-      const statCards = document.querySelectorAll('.stat-card[data-modal]');
-      
-      console.log('=== Bug Investigation: Click Handler Attachment ===');
-console.log('Total stat cards with data-modal:', statCards.length);
+  console.log('Verifies the redesigned home: needs-attention list, record detail');
+  console.log('modal open/close, keyboard dismissal, nav tiles and summary counts\n');
 
-      expect(statCards.length).toBe(5); // 4 original stat cards + Animal Bite Cases (5th)
-      
-      statCards.forEach((card, index) => {
-        const modalType = card.getAttribute('data-modal');
-        const hasOnclick = card.onclick !== null;
-        const cursorStyle = window.getComputedStyle(card).cursor;
-        
-        console.log(`Card ${index + 1}:`);
-        console.log('  data-modal:', modalType);
-        console.log('  onclick handler:', hasOnclick);
-        console.log('  cursor style:', cursorStyle);
-        
-        // Investigate the issue
-        expect(card.hasAttribute('data-modal')).toBe(true);
-      });
-    } finally {
-      dom.window.close();
-    }
-  });
-  
-  test('Bug Investigation: Verify modal IDs match between data-modal and DOM', () => {
+  test('Home Test 1: Needs-attention list renders clickable records', () => {
     const { dom, document, window } = setupTest();
-    
+
     try {
-      // This test verifies the modal ID mapping is correct
-      const statCardModals = {
-        'total-records': 'totalRecordsModal',
-        'overdue': 'overdueModal',
-        'due-this-month': 'dueThisMonthModal',
-        'completed': 'completedModal',
-        'animal-bite': 'animalBiteModal'
-      };
-      
-      console.log('=== Bug Investigation: Modal ID Mapping ===');
-      
-      Object.entries(statCardModals).forEach(([modalType, modalId]) => {
-        const statCard = document.querySelector(`.stat-card[data-modal="${modalType}"]`);
-        const modal = document.getElementById(modalId);
-        
-        console.log(`Modal Type: ${modalType}`);
-        console.log('  Stat card exists:', !!statCard);
-        console.log('  Modal exists:', !!modal);
-        console.log('  Modal ID:', modalId);
-        
-        expect(statCard).not.toBeNull();
-        expect(modal).not.toBeNull();
+      const items = document.querySelectorAll('#needsAttentionList .na-item[data-code]');
+
+      console.log('Needs-attention items found:', items.length);
+
+      expect(items.length > 0).toBe(true);
+
+      const first = items[0];
+      expect(first.getAttribute('data-code')).not.toBeNull();
+      expect(first.getAttribute('role')).toBe('button');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Home Test 2: Clicking a needs-attention item opens the record detail modal', () => {
+    const { dom, document, window } = setupTest();
+
+    try {
+      const first = document.querySelector('#needsAttentionList .na-item[data-code]');
+      const modal = document.getElementById('recordDetailModal');
+
+      console.log('First item found:', !!first);
+      console.log('Modal found:', !!modal);
+      console.log('Modal initial display:', modal ? modal.style.display : 'N/A');
+
+      expect(first).not.toBeNull();
+      expect(modal).not.toBeNull();
+      expect(modal.style.display).not.toBe('flex');
+
+      first.dispatchEvent(new window.MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        view: window
+      }));
+
+      console.log('Modal display after click:', modal.style.display);
+      expect(modal.style.display).toBe('flex');
+
+      const nameEl = document.getElementById('recordDetailName');
+      console.log('Detail name:', nameEl ? nameEl.textContent : 'N/A');
+      expect(nameEl.textContent).not.toBe('');
+
+      const body = document.getElementById('recordDetailBody');
+      expect(body.innerHTML).not.toBe('');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Home Test 3: Close button hides the record detail modal', () => {
+    const { dom, document, window } = setupTest();
+
+    try {
+      const first = document.querySelector('#needsAttentionList .na-item[data-code]');
+      const modal = document.getElementById('recordDetailModal');
+      const closeBtn = document.getElementById('closeRecordDetailBtn');
+
+      console.log('Close button found:', !!closeBtn);
+      expect(closeBtn).not.toBeNull();
+
+      first.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      expect(modal.style.display).toBe('flex');
+
+      closeBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+
+      console.log('Modal display after close click:', modal.style.display);
+      expect(modal.style.display).toBe('none');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Home Test 4: Escape key closes the record detail modal', () => {
+    const { dom, document, window } = setupTest();
+
+    try {
+      const first = document.querySelector('#needsAttentionList .na-item[data-code]');
+      const modal = document.getElementById('recordDetailModal');
+
+      first.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      expect(modal.style.display).toBe('flex');
+
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+      console.log('Modal display after Escape:', modal.style.display);
+      expect(modal.style.display).toBe('none');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  test('Home Test 5: Navigation tiles point to the renamed module pages', () => {
+    const { dom, document } = setupTest();
+
+    try {
+      const hrefs = Array.from(document.querySelectorAll('.nav-tile'))
+        .map(tile => tile.getAttribute('href'));
+
+      console.log('Navigation tile hrefs:', hrefs);
+
+      ['children.html', 'mothers.html', 'bites.html', 'reports.html'].forEach(href => {
+        expect(hrefs.includes(href)).toBe(true);
       });
     } finally {
       dom.window.close();
     }
   });
-  
+
+  test('Home Test 6: Summary strip and tile counts are populated', () => {
+    const { dom, document } = setupTest();
+
+    try {
+      const ids = ['tmChildrenCount', 'tmMothersCount', 'tmBitesCount', 'tileChildrenCount', 'tileMothersCount', 'tileBitesCount'];
+
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        console.log(`${id}:`, el ? el.textContent : 'MISSING');
+        expect(el).not.toBeNull();
+        expect(el.textContent).not.toBe('');
+      });
+    } finally {
+      dom.window.close();
+    }
+  });
+
   // Print summary
   const total = testsPassed + testsFailed;
   console.log('\n' + '='.repeat(60));
@@ -388,7 +281,7 @@ console.log('Total stat cards with data-modal:', statCards.length);
   console.log(`Total: ${total}`);
   console.log(`Passed: ${testsPassed}`);
   console.log(`Failed: ${testsFailed}`);
-  
+
   if (failures.length > 0) {
     console.log('\nFAILURES:');
     failures.forEach(failure => {
@@ -396,15 +289,13 @@ console.log('Total stat cards with data-modal:', statCards.length);
       console.log(`    ${failure.error}`);
     });
     console.log('\n' + '='.repeat(60));
-    console.log('ISSUE: Some tests failed - the fix may not be complete');
-    console.log('Please review the failures and ensure all modal functionality works.');
+    console.log('ISSUE: Some tests failed - the home interactions are not complete');
     console.log('='.repeat(60));
     process.exit(1); // Exit with error code if tests fail
   } else {
     console.log('\n' + '='.repeat(60));
-    console.log('SUCCESS: All tests passed!');
-    console.log('The dashboard stat card modal bug has been successfully fixed.');
-    console.log('All four stat cards now properly open their corresponding modals.');
+    console.log('SUCCESS: All home interaction tests passed!');
+    console.log('The record detail modal opens and closes, and the summary tiles render.');
     console.log('='.repeat(60));
     process.exit(0); // Exit with success code
   }

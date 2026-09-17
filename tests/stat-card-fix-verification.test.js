@@ -18,8 +18,8 @@ let testsFailed = 0;
 const failures = [];
 
 function setupTest() {
-  // Load the actual dashboard.html file
-  const htmlPath = path.join(__dirname, '../html/dashboard.html');
+  // Load the actual home.html file
+  const htmlPath = path.join(__dirname, '../html/home.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
   
   // Create a JSDOM instance with the dashboard HTML

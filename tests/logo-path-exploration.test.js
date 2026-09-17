@@ -8,7 +8,7 @@
  * **Validates**: Requirements 1.5, 1.6 from bugfix.md
  * **Property 3**: Logo Path Correctness
  * 
- * **Expected Outcome**: Tests FAIL - child.html, maternal.html reference ../image/logo.png instead of ../assets/logo.png
+ * **Expected Outcome**: Tests FAIL - children.html, mothers.html reference ../image/logo.png instead of ../assets/logo.png
  */
 
 const { JSDOM } = require('jsdom');
@@ -122,16 +122,16 @@ function runTests() {
   console.log('These tests are EXPECTED TO FAIL on unfixed code');
   console.log('Failure confirms the bug exists (incorrect logo paths)\n');
   
-  test('Bug Test 1: child.html logo src should be ../assets/logo.png', () => {
-    console.log('=== Bug Test 1: child.html Logo Path ===');
-    const logoSrc = checkLogoSrc('child.html', '../assets/logo.png');
+  test('Bug Test 1: children.html logo src should be ../assets/logo.png', () => {
+    console.log('=== Bug Test 1: children.html Logo Path ===');
+    const logoSrc = checkLogoSrc('children.html', '../assets/logo.png');
     expect(logoSrc).toBe('../assets/logo.png');
     console.log('✓ Logo path is correct');
   });
   
-  test('Bug Test 2: maternal.html logo src should be ../assets/logo.png', () => {
-    console.log('=== Bug Test 2: maternal.html Logo Path ===');
-    const logoSrc = checkLogoSrc('maternal.html', '../assets/logo.png');
+  test('Bug Test 2: mothers.html logo src should be ../assets/logo.png', () => {
+    console.log('=== Bug Test 2: mothers.html Logo Path ===');
+    const logoSrc = checkLogoSrc('mothers.html', '../assets/logo.png');
     expect(logoSrc).toBe('../assets/logo.png');
     console.log('✓ Logo path is correct');
   });
@@ -167,18 +167,18 @@ function runTests() {
     }
   });
   
-  test('Bug Investigation: Check dashboard.html for reference (should be correct)', () => {
-    console.log('=== Bug Investigation: dashboard.html Logo Path (Reference) ===');
+  test('Bug Investigation: Check home.html for reference (should be correct)', () => {
+    console.log('=== Bug Investigation: home.html Logo Path (Reference) ===');
     
-    const { dom, document } = parseHtmlFile('dashboard.html');
+    const { dom, document } = parseHtmlFile('home.html');
     const logoImg = document.querySelector('.sidebar img.sidebar-png-logo, .sidebar img[alt*="Logo"]');
     
     if (logoImg) {
       const dashboardLogoSrc = logoImg.getAttribute('src');
-      console.log(`dashboard.html logo src: ${dashboardLogoSrc}`);
+      console.log(`home.html logo src: ${dashboardLogoSrc}`);
       console.log('(This serves as reference for the correct path)');
     } else {
-      console.log('No logo found in dashboard.html (might use different structure)');
+      console.log('No logo found in home.html (might use different structure)');
     }
     
     dom.window.close();
@@ -238,7 +238,7 @@ function runTests() {
     
     console.log('\n' + '='.repeat(70));
     console.log('CONCLUSION: Tests failed as expected - bug is confirmed!');
-    console.log('The logo paths in child.html and maternal.html are incorrect.');
+    console.log('The logo paths in children.html and mothers.html are incorrect.');
     console.log('They reference ../image/logo.png which does not exist.');
     console.log('Correct path should be: ../assets/logo.png');
     console.log('='.repeat(70));
