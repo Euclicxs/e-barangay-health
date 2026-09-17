@@ -1,0 +1,947 @@
+document.addEventListener('DOMContentLoaded', () => {
+  // Validate session - page is BHW-only now
+  if (!validateSession('bhw')) {
+    return;
+  }
+
+  // Update user profile information
+  function updateUserProfile() {
+    const session = getSession();
+    if (!session) return;
+
+    const userName = getCurrentUserName();
+
+    const userAvatar = document.getElementById('userAvatar') || document.querySelector('.user-profile .avatar');
+    const userNameElement = document.getElementById('userNameDisplay');
+
+    if (userAvatar) {
+      userAvatar.textContent = userName.charAt(0).toUpperCase();
+    }
+    if (userNameElement) {
+      userNameElement.textContent = userName;
+    }
+  }
+
+  // Logout functionality
+  const logoutBtn = document.querySelector('.btn-logout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      if (confirm('Are you sure you want to logout?')) {
+        clearSession();
+        window.location.href = 'login.html';
+      }
+    });
+  }
+
+  // LIVE CLOCK
+  function updateClock() {
+    const now = new Date();
+    const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+    const dateOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+
+    const timeElement = document.getElementById('clock-time');
+    const dateElement = document.getElementById('clock-date');
+
+    if (timeElement) timeElement.textContent = now.toLocaleTimeString('en-US', timeOptions);
+    if (dateElement) dateElement.textContent = now.toLocaleDateString('en-US', dateOptions);
+  }
+
+  updateUserProfile();
+  setTimeout(() => updateUserProfile(), 100);
+
+  // ========== TAB SWITCHING ==========
+  const tabButtons = document.querySelectorAll('.module-tab');
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabButtons.forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === target);
+      });
+    });
+  });
+
+  // ========== PUROK SCOPING (only assigned puroks) ==========
+  function getAssignedPurokKeys() {
+    if (typeof getCurrentUserAssignedPuroks === 'function') {
+      const keys = getCurrentUserAssignedPuroks();
+      if (keys) return keys;
+    }
+    return null; // no assignment info => show all
+  }
+
+  function getScopeKeys() {
+    const assigned = getAssignedPurokKeys();
+    if (assigned && assigned.length) return assigned;
+    return typeof purokData !== 'undefined' ? Object.keys(purokData) : [];
+  }
+
+  function refillPurokSelect(select, selectedPurok, options) {
+    const optionsConfig = options || {};
+    const assignedKeys = getAssignedPurokKeys();
+    if (!assignedKeys || typeof purokData === 'undefined') return;
+
+    select.innerHTML = '';
+    if (optionsConfig.placeholder) {
+      const ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = optionsConfig.placeholder;
+      select.appendChild(ph);
+    }
+    if (optionsConfig.includeAll && assignedKeys.length > 1) {
+      const allOption = document.createElement('option');
+      allOption.value = 'all';
+      allOption.textContent = 'All Puroks';
+      select.appendChild(allOption);
+    }
+    assignedKeys.forEach(key => {
+      const purok = purokData[key];
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = `Purok ${purok ? purok.name : key}`;
+      select.appendChild(option);
+    });
+    if (selectedPurok && assignedKeys.includes(selectedPurok)) {
+      select.value = selectedPurok;
+    }
+  }
+
+  function applyPurokScoping() {
+    const assignedKeys = getAssignedPurokKeys();
+    if (!assignedKeys) return;
+
+    function normalizeSelect(select) {
+      if (!select) return;
+      const valid = Array.from(select.options).some(o => o.value === select.value);
+      if (!valid && select.options.length) select.value = select.options[0].value;
+    }
+
+    const biteFilter = document.getElementById('bitePurokSelect');
+    if (biteFilter) refillPurokSelect(biteFilter, biteFilter.value, { includeAll: true });
+
+    const referralFilter = document.getElementById('referralPurokSelect');
+    if (referralFilter) refillPurokSelect(referralFilter, referralFilter.value, { includeAll: true });
+
+    const biteEncode = document.getElementById('encodeBitePurokSelect');
+    if (biteEncode) refillPurokSelect(biteEncode, biteEncode.value, { placeholder: '— Select Purok —' });
+
+    const referralEncode = document.getElementById('encodeReferralPurokSelect');
+    if (referralEncode) refillPurokSelect(referralEncode, referralEncode.value, { placeholder: '— Select Purok —' });
+
+    normalizeSelect(biteFilter);
+    normalizeSelect(referralFilter);
+  }
+
+  // ========== DATA LAYER ==========
+  const pepStatusClass = { 'Complete': 'status-green', 'On-going': 'status-yellow', 'Due': 'status-red', 'Referred': 'status-cyan' };
+  const referralStatusClass = { 'Pending': 'status-yellow', 'Accepted': 'status-cyan', 'Completed': 'status-green', 'Rejected': 'status-red' };
+
+  function scopedBites() {
+    if (typeof getAnimalBiteRecords !== 'function') return [];
+    return getAnimalBiteRecords().filter(item => getScopeKeys().includes(item.purokKey));
+  }
+
+  function scopedReferrals() {
+    if (typeof getReferralRecords !== 'function') return [];
+    return getReferralRecords().filter(item => getScopeKeys().includes(item.purokKey));
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '—';
+    const parts = String(dateStr).split('-');
+    if (parts.length !== 3) return dateStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    const y = parseInt(parts[0], 10);
+    if (!m || !d || !y) return dateStr;
+    return `${months[m - 1]} ${d}, ${y}`;
+  }
+
+  function pepDoseHTML(rec) {
+    const doses = Array.isArray(rec.doses) ? rec.doses : [];
+    const labels = typeof PEP_DOSES !== 'undefined' ? PEP_DOSES : ['D0', 'D3', 'D7', 'D28'];
+    return `<div class="pep-doses">${labels.map(label => {
+      const reached = doses.includes(label);
+      const icon = reached ? '<i class="fa-solid fa-circle-check" style="font-size:11px;"></i>' : '<i class="fa-solid fa-circle-xmark" style="font-size:11px;"></i>';
+      return `<span class="pep-dose ${reached ? 'reached' : 'missed'}">${label} ${icon}</span>`;
+    }).join('')}</div>`;
+  }
+
+  // ========== ANIMAL BITE TABLE ==========
+  const biteSearchInput = document.getElementById('biteSearchInput');
+  const bitePurokSelect = document.getElementById('bitePurokSelect');
+  const biteStatusSelect = document.getElementById('biteStatusSelect');
+  const bitePager = document.getElementById('bitePager');
+  const bitePagerInfo = document.getElementById('bitePagerInfo');
+  const bitePageSizeEl = document.getElementById('bitePageSize');
+  let bitePageIndex = 0;
+  let bitePageSize = 10;
+
+  function buildBiteRow(item) {
+    const rec = item;
+    const tr = document.createElement('tr');
+
+    const nameCell = document.createElement('td');
+    const nameStrong = document.createElement('strong');
+    nameStrong.className = 'clickable-name';
+    nameStrong.setAttribute('data-code', rec.code);
+    nameStrong.title = 'View bite case details';
+    nameStrong.textContent = rec.name;
+    nameCell.appendChild(nameStrong);
+    nameCell.appendChild(document.createElement('br'));
+    const nameCode = document.createElement('span');
+    nameCode.className = 'text-muted';
+    nameCode.textContent = rec.code;
+    nameCell.appendChild(nameCode);
+
+    const ageCell = document.createElement('td');
+    ageCell.innerHTML = `${rec.age || '—'} yrs<br><span class="${rec.sex === 'Female' ? 'text-female' : 'text-male'}">${rec.sex || ''}</span>`;
+
+    const purokCell = document.createElement('td');
+    purokCell.textContent = rec.purok;
+
+    const biteDateCell = document.createElement('td');
+    biteDateCell.textContent = formatDate(rec.biteDate);
+
+    const animalCell = document.createElement('td');
+    const animalIcon = rec.animal === 'Cat' ? 'fa-cat' : (rec.animal === 'Dog' ? 'fa-dog' : 'fa-paw');
+    animalCell.innerHTML = `<span class="animal-tag ${rec.animalStatus === 'Stray' ? 'stray' : ''}"><i class="fa-solid ${animalIcon}"></i> ${rec.animal || '—'} (${rec.animalStatus || '—'})</span>`;
+
+    const categoryCell = document.createElement('td');
+    categoryCell.innerHTML = `<span class="cat-badge">${rec.category || 'Category I'}</span>`;
+
+    const pepCell = document.createElement('td');
+    pepCell.innerHTML = pepDoseHTML(rec);
+
+    const rigCell = document.createElement('td');
+    rigCell.innerHTML = rec.rig ? '<span class="ico-check">&#10003;</span>' : '<span class="ico-cross">&#10007;</span>';
+
+    const statusCell = document.createElement('td');
+    statusCell.innerHTML = `<span class="status-pill ${pepStatusClass[rec.pepStatus] || 'status-yellow'}">&bull; ${rec.pepStatus}</span>`;
+
+    const actionCell = document.createElement('td');
+    actionCell.innerHTML = `<button class="btn-sm btn-outline bite-update-btn" data-code="${rec.code}">Update</button> <button class="btn-sm btn-subtle bite-view-btn" data-code="${rec.code}">View</button>`;
+
+    tr.appendChild(nameCell);
+    tr.appendChild(ageCell);
+    tr.appendChild(purokCell);
+    tr.appendChild(biteDateCell);
+    tr.appendChild(animalCell);
+    tr.appendChild(categoryCell);
+    tr.appendChild(pepCell);
+    tr.appendChild(rigCell);
+    tr.appendChild(statusCell);
+    tr.appendChild(actionCell);
+
+    return tr;
+  }
+
+  function filteredBites() {
+    const assignedCodes = scopedBites();
+    const searchTerm = biteSearchInput ? biteSearchInput.value.toLowerCase().trim() : '';
+    const selectedPurok = bitePurokSelect ? bitePurokSelect.value.toLowerCase() : 'all';
+    const selectedStatus = biteStatusSelect ? biteStatusSelect.value : 'all';
+
+    return assignedCodes.filter(rec => {
+      const name = (rec.name || '').toLowerCase();
+      const purok = (rec.purok || '').toLowerCase();
+      const matchesSearch = !searchTerm || name.includes(searchTerm) || purok.includes(searchTerm);
+      const matchesPurok = selectedPurok === 'all' || rec.purokKey === selectedPurok;
+      const matchesStatus = selectedStatus === 'all' || rec.pepStatus === selectedStatus;
+      return matchesSearch && matchesPurok && matchesStatus;
+    });
+  }
+
+  function renderBiteTable() {
+    const tbody = document.getElementById('biteTbody');
+    if (!tbody) return;
+
+    const filtered = filteredBites();
+    renderBiteSummary();
+
+    const pageSize = bitePageSize === 'all' ? filtered.length : (Number(bitePageSize) || 10);
+    const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(filtered.length / pageSize)) : 1;
+    if (bitePageIndex >= totalPages) bitePageIndex = totalPages - 1;
+    if (bitePageIndex < 0) bitePageIndex = 0;
+    const start = bitePageIndex * pageSize;
+    const end = Math.min(start + pageSize, filtered.length);
+
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = '<td colspan="10" class="coverage-empty">No animal bite records match the current search &amp; filter.</td>';
+      tbody.appendChild(emptyTr);
+    }
+
+    filtered.slice(start, end).forEach(rec => tbody.appendChild(buildBiteRow(rec)));
+
+    updatePager(filtered.length, start, end, 'bite');
+  }
+
+  function renderBiteSummary() {
+    const all = scopedBites();
+    const counts = { 'Complete': 0, 'On-going': 0, 'Due': 0, 'Referred': 0 };
+    all.forEach(rec => { if (counts.hasOwnProperty(rec.pepStatus)) counts[rec.pepStatus] += 1; });
+
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('biteDueCount', counts.Due);
+    setText('biteOngoingCount', counts['On-going']);
+    setText('biteCompleteCount', counts.Complete);
+    setText('biteReferredCount', counts.Referred);
+    setText('biteTabCount', all.length);
+  }
+
+  if (biteSearchInput) biteSearchInput.addEventListener('input', () => { bitePageIndex = 0; renderBiteTable(); });
+  if (bitePurokSelect) bitePurokSelect.addEventListener('change', () => { bitePageIndex = 0; renderBiteTable(); });
+  if (biteStatusSelect) biteStatusSelect.addEventListener('change', () => { bitePageIndex = 0; renderBiteTable(); });
+  if (bitePageSizeEl) {
+    bitePageSizeEl.addEventListener('change', function() {
+      bitePageSize = this.value === 'all' ? 'all' : (Number(this.value) || 10);
+      bitePageIndex = 0;
+      renderBiteTable();
+    });
+  }
+
+  // ========== REFERRAL TABLE ==========
+  const referralSearchInput = document.getElementById('referralSearchInput');
+  const referralPurokSelect = document.getElementById('referralPurokSelect');
+  const referralStatusSelect = document.getElementById('referralStatusSelect');
+  const referralPager = document.getElementById('referralPager');
+  const referralPagerInfo = document.getElementById('referralPagerInfo');
+  const referralPageSizeEl = document.getElementById('referralPageSize');
+  let referralPageIndex = 0;
+  let referralPageSize = 10;
+
+  function buildReferralRow(item) {
+    const rec = item;
+    const tr = document.createElement('tr');
+
+    const nameCell = document.createElement('td');
+    const nameStrong = document.createElement('strong');
+    nameStrong.className = 'clickable-name';
+    nameStrong.setAttribute('data-code', rec.code);
+    nameStrong.title = 'View referral details';
+    nameStrong.textContent = rec.name;
+    nameCell.appendChild(nameStrong);
+    nameCell.appendChild(document.createElement('br'));
+    const nameCode = document.createElement('span');
+    nameCode.className = 'text-muted';
+    nameCode.textContent = rec.code;
+    nameCell.appendChild(nameCode);
+
+    const typeCell = document.createElement('td');
+    typeCell.innerHTML = `<span class="badge badge-cyan">${rec.patientType || 'General'}</span>`;
+
+    const purokCell = document.createElement('td');
+    purokCell.textContent = rec.purok;
+
+    const byCell = document.createElement('td');
+    byCell.textContent = rec.referredBy || '—';
+
+    const dateCell = document.createElement('td');
+    dateCell.textContent = formatDate(rec.referDate);
+
+    const facilityCell = document.createElement('td');
+    facilityCell.innerHTML = `<span class="facility-cell">${rec.referredTo || '—'}</span>`;
+
+    const reasonCell = document.createElement('td');
+    reasonCell.innerHTML = `<span class="reason-cell" title="${(rec.reason || '').replace(/"/g, '&quot;')}">${rec.reason || '—'}</span>`;
+
+    const statusCell = document.createElement('td');
+    statusCell.innerHTML = `<span class="status-pill ${referralStatusClass[rec.referralStatus] || 'status-yellow'}">&bull; ${rec.referralStatus}</span>`;
+
+    const actionCell = document.createElement('td');
+    actionCell.innerHTML = `<button class="btn-sm btn-outline referral-update-btn" data-code="${rec.code}">Update</button> <button class="btn-sm btn-subtle referral-view-btn" data-code="${rec.code}">View</button>`;
+
+    tr.appendChild(nameCell);
+    tr.appendChild(typeCell);
+    tr.appendChild(purokCell);
+    tr.appendChild(byCell);
+    tr.appendChild(dateCell);
+    tr.appendChild(facilityCell);
+    tr.appendChild(reasonCell);
+    tr.appendChild(statusCell);
+    tr.appendChild(actionCell);
+
+    return tr;
+  }
+
+  function filteredReferrals() {
+    const searchTerm = referralSearchInput ? referralSearchInput.value.toLowerCase().trim() : '';
+    const selectedPurok = referralPurokSelect ? referralPurokSelect.value.toLowerCase() : 'all';
+    const selectedStatus = referralStatusSelect ? referralStatusSelect.value : 'all';
+
+    return scopedReferrals().filter(rec => {
+      const name = (rec.name || '').toLowerCase();
+      const purok = (rec.purok || '').toLowerCase();
+      const matchesSearch = !searchTerm || name.includes(searchTerm) || purok.includes(searchTerm);
+      const matchesPurok = selectedPurok === 'all' || rec.purokKey === selectedPurok;
+      const matchesStatus = selectedStatus === 'all' || rec.referralStatus === selectedStatus;
+      return matchesSearch && matchesPurok && matchesStatus;
+    });
+  }
+
+  function renderReferralTable() {
+    const tbody = document.getElementById('referralTbody');
+    if (!tbody) return;
+
+    const filtered = filteredReferrals();
+    renderReferralSummary();
+
+    const pageSize = referralPageSize === 'all' ? filtered.length : (Number(referralPageSize) || 10);
+    const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(filtered.length / pageSize)) : 1;
+    if (referralPageIndex >= totalPages) referralPageIndex = totalPages - 1;
+    if (referralPageIndex < 0) referralPageIndex = 0;
+    const start = referralPageIndex * pageSize;
+    const end = Math.min(start + pageSize, filtered.length);
+
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = '<td colspan="9" class="coverage-empty">No referral records match the current search &amp; filter.</td>';
+      tbody.appendChild(emptyTr);
+    }
+
+    filtered.slice(start, end).forEach(rec => tbody.appendChild(buildReferralRow(rec)));
+
+    updatePager(filtered.length, start, end, 'referral');
+  }
+
+  function renderReferralSummary() {
+    const all = scopedReferrals();
+    const counts = { 'Pending': 0, 'Accepted': 0, 'Completed': 0, 'Rejected': 0 };
+    all.forEach(rec => { if (counts.hasOwnProperty(rec.referralStatus)) counts[rec.referralStatus] += 1; });
+
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('refPendingCount', counts.Pending);
+    setText('refAcceptedCount', counts.Accepted);
+    setText('refCompletedCount', counts.Completed);
+    setText('refRejectedCount', counts.Rejected);
+    setText('referralTabCount', all.length);
+  }
+
+  if (referralSearchInput) referralSearchInput.addEventListener('input', () => { referralPageIndex = 0; renderReferralTable(); });
+  if (referralPurokSelect) referralPurokSelect.addEventListener('change', () => { referralPageIndex = 0; renderReferralTable(); });
+  if (referralStatusSelect) referralStatusSelect.addEventListener('change', () => { referralPageIndex = 0; renderReferralTable(); });
+  if (referralPageSizeEl) {
+    referralPageSizeEl.addEventListener('change', function() {
+      referralPageSize = this.value === 'all' ? 'all' : (Number(this.value) || 10);
+      referralPageIndex = 0;
+      renderReferralTable();
+    });
+  }
+
+  // ========== SHARED PAGINATION ==========
+  function updatePager(total, start, end, kind) {
+    const isBite = kind === 'bite';
+    const pagerInfo = isBite ? bitePagerInfo : referralPagerInfo;
+    const pager = isBite ? bitePager : referralPager;
+    if (pagerInfo) {
+      pagerInfo.textContent = total === 0 ? 'Showing 0–0 of 0' : `Showing ${start + 1}–${end} of ${total}`;
+    }
+    if (!pager) return;
+
+    const pageSize = isBite ? bitePageSize : referralPageSize;
+    const totalPages = pageSize === 'all' ? 1 : Math.max(1, Math.ceil(total / (Number(pageSize) || 10)));
+    const pageIndex = isBite ? bitePageIndex : referralPageIndex;
+
+    pager.innerHTML = '';
+
+    const goToPage = (page) => {
+      if (isBite) { bitePageIndex = page; renderBiteTable(); }
+      else { referralPageIndex = page; renderReferralTable(); }
+    };
+
+    const makeBtn = (label, page, active, disabled) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `pager-btn${active ? ' active' : ''}`;
+      b.textContent = label;
+      if (disabled) b.disabled = true;
+      b.addEventListener('click', () => goToPage(page));
+      return b;
+    };
+
+    pager.appendChild(makeBtn('‹ Prev', pageIndex - 1, false, pageIndex <= 0));
+
+    const maxVisible = 7;
+    let startPage = 0;
+    let endPage = totalPages - 1;
+    if (totalPages > maxVisible) {
+      startPage = Math.max(0, pageIndex - Math.floor(maxVisible / 2));
+      endPage = Math.min(totalPages - 1, startPage + maxVisible - 1);
+      startPage = Math.max(0, endPage - maxVisible + 1);
+    }
+    if (startPage > 0) pager.appendChild(makeBtn('1', 0, false, false));
+    if (startPage > 1) {
+      const ell = document.createElement('span');
+      ell.className = 'pager-ellipsis';
+      ell.textContent = '…';
+      pager.appendChild(ell);
+    }
+    for (let i = startPage; i <= endPage; i++) {
+      pager.appendChild(makeBtn(String(i + 1), i, i === pageIndex, false));
+    }
+    if (endPage < totalPages - 2) {
+      const ell = document.createElement('span');
+      ell.className = 'pager-ellipsis';
+      ell.textContent = '…';
+      pager.appendChild(ell);
+    }
+    if (endPage < totalPages - 1) pager.appendChild(makeBtn(String(totalPages), totalPages - 1, false, false));
+
+    pager.appendChild(makeBtn('Next ›', pageIndex + 1, false, pageIndex >= totalPages - 1));
+  }
+
+  // ========== ENCODE BITE MODAL ==========
+  const encodeBiteModal = document.getElementById('encodeBiteModal');
+  const openBiteModal = () => { if (encodeBiteModal) encodeBiteModal.style.display = 'flex'; };
+  const closeBiteModal = () => { if (encodeBiteModal) encodeBiteModal.style.display = 'none'; };
+
+  const btnEncodeBite = document.getElementById('btnEncodeBite');
+  if (btnEncodeBite) btnEncodeBite.addEventListener('click', openBiteModal);
+  const closeBiteModalBtn = document.getElementById('closeBiteModalBtn');
+  const cancelBiteModalBtn = document.getElementById('cancelBiteModalBtn');
+  if (closeBiteModalBtn) closeBiteModalBtn.addEventListener('click', closeBiteModal);
+  if (cancelBiteModalBtn) cancelBiteModalBtn.addEventListener('click', closeBiteModal);
+
+  const encodeBiteForm = document.getElementById('encodeBiteForm');
+  if (encodeBiteForm) {
+    encodeBiteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('New animal bite case successfully saved!');
+      closeBiteModal();
+      encodeBiteForm.reset();
+    });
+  }
+
+  // ========== ENCODE REFERRAL MODAL ==========
+  const encodeReferralModal = document.getElementById('encodeReferralModal');
+  const openReferralModal = () => { if (encodeReferralModal) encodeReferralModal.style.display = 'flex'; };
+  const closeReferralModal = () => { if (encodeReferralModal) encodeReferralModal.style.display = 'none'; };
+
+  const btnEncodeReferral = document.getElementById('btnEncodeReferral');
+  if (btnEncodeReferral) btnEncodeReferral.addEventListener('click', openReferralModal);
+  const closeReferralModalBtn = document.getElementById('closeReferralModalBtn');
+  const cancelReferralModalBtn = document.getElementById('cancelReferralModalBtn');
+  if (closeReferralModalBtn) closeReferralModalBtn.addEventListener('click', closeReferralModal);
+  if (cancelReferralModalBtn) cancelReferralModalBtn.addEventListener('click', closeReferralModal);
+
+  const encodeReferralForm = document.getElementById('encodeReferralForm');
+  if (encodeReferralForm) {
+    encodeReferralForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('New referral successfully logged!');
+      closeReferralModal();
+      encodeReferralForm.reset();
+    });
+  }
+
+  const referredByInput = document.getElementById('referralReferredByInput');
+  if (referredByInput) {
+    referredByInput.value = typeof getCurrentUserName === 'function' ? getCurrentUserName() : '';
+  }
+
+  // ========== VIEW MODALS ==========
+  const viewBiteModal = document.getElementById('viewBiteModal');
+  const viewReferralModal = document.getElementById('viewReferralModal');
+
+  const biteInfoItems = [
+    ['Patient Code', 'code'], ['Age / Sex', (r) => `${r.age} yrs · ${r.sex}`], ['Purok', 'purok'],
+    ['Address', 'address'], ['Contact No.', 'contact'], ['Bite / Exposure Date', 'biteDate'],
+    ['Type of Animal', 'animal'], ['Animal Ownership', 'animalStatus'], ['Animal Vaccinated', (r) => (r.animalVaccinated ? 'Yes' : 'No')],
+    ['WHO Category', 'category'], ['Wound Care', 'woundCare'], ['RIG Given', (r) => (r.rig ? 'Yes' : 'No')],
+    ['Referred To', 'referredTo'], ['Next PEP Dose', 'nextPepDate'], ['Encoded By', 'referredBy']
+  ];
+
+  function openViewBite(item) {
+    if (!viewBiteModal) return;
+    const grid = document.getElementById('viewBiteGrid');
+    if (grid) {
+      grid.innerHTML = biteInfoItems.map(([label, key]) => {
+        const value = typeof key === 'function' ? key(item) : (item[key] || '—');
+        return `<div class="info-item"><label>${label}</label><p>${Array.isArray(value) ? value.join(', ') : value}</p></div>`;
+      }).join('');
+    }
+    const subtitle = document.getElementById('viewBiteSubtitle');
+    if (subtitle) subtitle.textContent = item.name || 'Patient Details';
+    const pepEl = document.getElementById('viewBitePep');
+    if (pepEl) pepEl.innerHTML = pepDoseHTML(item);
+    const statusEl = document.getElementById('viewBiteStatus');
+    if (statusEl) {
+      statusEl.className = `status-pill ${pepStatusClass[item.pepStatus] || 'status-yellow'}`;
+      statusEl.textContent = `• ${item.pepStatus}`;
+    }
+    viewBiteModal.style.display = 'flex';
+  }
+
+  const closeViewBite = () => { if (viewBiteModal) viewBiteModal.style.display = 'none'; };
+  const closeViewBiteBtn = document.getElementById('closeViewBiteBtn');
+  const cancelViewBiteBtn = document.getElementById('cancelViewBiteBtn');
+  if (closeViewBiteBtn) closeViewBiteBtn.addEventListener('click', closeViewBite);
+  if (cancelViewBiteBtn) cancelViewBiteBtn.addEventListener('click', closeViewBite);
+
+  const referralInfoItems = [
+    ['Patient Code', 'code'], ['Patient Type', 'patientType'], ['Purok', 'purok'],
+    ['Address', 'address'], ['Referred By (BHW)', 'referredBy'], ['Refer Date', 'referDate'],
+    ['Referred To', 'referredTo'], ['Reason for Referral', 'reason']
+  ];
+
+  function openViewReferral(item) {
+    if (!viewReferralModal) return;
+    const grid = document.getElementById('viewReferralGrid');
+    if (grid) {
+      grid.innerHTML = referralInfoItems.map(([label, key]) => {
+        const value = typeof key === 'function' ? key(item) : (item[key] || '—');
+        return `<div class="info-item"><label>${label}</label><p>${Array.isArray(value) ? value.join(', ') : value}</p></div>`;
+      }).join('');
+    }
+    const subtitle = document.getElementById('viewReferralSubtitle');
+    if (subtitle) subtitle.textContent = item.name || 'Patient Details';
+    const statusEl = document.getElementById('viewReferralStatus');
+    if (statusEl) {
+      statusEl.className = `status-pill ${referralStatusClass[item.referralStatus] || 'status-yellow'}`;
+      statusEl.textContent = `• ${item.referralStatus}`;
+    }
+    viewReferralModal.style.display = 'flex';
+  }
+
+  const closeViewReferral = () => { if (viewReferralModal) viewReferralModal.style.display = 'none'; };
+  const closeViewReferralBtn = document.getElementById('closeViewReferralBtn');
+  const cancelViewReferralBtn = document.getElementById('cancelViewReferralBtn');
+  if (closeViewReferralBtn) closeViewReferralBtn.addEventListener('click', closeViewReferral);
+  if (cancelViewReferralBtn) cancelViewReferralBtn.addEventListener('click', closeViewReferral);
+
+  // ========== UPDATE MODALS ==========
+  const updateBiteModal = document.getElementById('updateBiteModal');
+
+  function openUpdateBite(item) {
+    if (!updateBiteModal) return;
+    const subtitle = document.getElementById('updateBiteSubtitle');
+    if (subtitle) subtitle.textContent = item.name || 'Patient record';
+
+    const checkboxes = updateBiteModal.querySelectorAll('.vaccine-list input[type="checkbox"]');
+    const labels = typeof PEP_DOSES !== 'undefined' ? PEP_DOSES : ['D0', 'D3', 'D7', 'D28'];
+    const doses = Array.isArray(item.doses) ? item.doses : [];
+    checkboxes.forEach((box, idx) => { box.checked = doses.includes(labels[idx]); });
+
+    const nextEl = document.getElementById('updateBiteNextPepDate');
+    if (nextEl) nextEl.value = item.nextPepDate || '';
+    const referredEl = document.getElementById('updateBiteReferredTo');
+    if (referredEl) referredEl.value = item.referredTo || '';
+    const woundEl = document.getElementById('updateBiteWoundCare');
+    if (woundEl) woundEl.value = item.woundCare || 'None';
+    const rigEl = document.getElementById('updateBiteRig');
+    if (rigEl) rigEl.value = item.rig ? 'Yes' : 'No';
+
+    updateBiteModal.style.display = 'flex';
+  }
+
+  const closeUpdateBite = () => { if (updateBiteModal) updateBiteModal.style.display = 'none'; };
+  const closeUpdateBiteBtn = document.getElementById('closeUpdateBiteBtn');
+  const cancelUpdateBiteBtn = document.getElementById('cancelUpdateBiteBtn');
+  if (closeUpdateBiteBtn) closeUpdateBiteBtn.addEventListener('click', closeUpdateBite);
+  if (cancelUpdateBiteBtn) cancelUpdateBiteBtn.addEventListener('click', closeUpdateBite);
+
+  const updateBiteForm = document.getElementById('updateBiteForm');
+  if (updateBiteForm) {
+    updateBiteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('Animal bite case successfully updated!');
+      closeUpdateBite();
+    });
+  }
+
+  const updateReferralModal = document.getElementById('updateReferralModal');
+
+  function openUpdateReferral(item) {
+    if (!updateReferralModal) return;
+    const subtitle = document.getElementById('updateReferralSubtitle');
+    if (subtitle) subtitle.textContent = item.name || 'Patient record';
+
+    const statusSelect = updateReferralModal.querySelector('select');
+    if (statusSelect) statusSelect.value = item.referralStatus || 'Pending';
+
+    updateReferralModal.style.display = 'flex';
+  }
+
+  const closeUpdateReferral = () => { if (updateReferralModal) updateReferralModal.style.display = 'none'; };
+  const closeUpdateReferralBtn = document.getElementById('closeUpdateReferralBtn');
+  const cancelUpdateReferralBtn = document.getElementById('cancelUpdateReferralBtn');
+  if (closeUpdateReferralBtn) closeUpdateReferralBtn.addEventListener('click', closeUpdateReferral);
+  if (cancelUpdateReferralBtn) cancelUpdateReferralBtn.addEventListener('click', closeUpdateReferral);
+
+  const updateReferralForm = document.getElementById('updateReferralForm');
+  if (updateReferralForm) {
+    updateReferralForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('Referral status successfully updated!');
+      closeUpdateReferral();
+    });
+  }
+
+  // Row action buttons (delegated — rows render after binding time)
+  const biteCodes = new Map();
+  scopedBites().forEach(r => biteCodes.set(r.code, r));
+  const referralCodes = new Map();
+  scopedReferrals().forEach(r => referralCodes.set(r.code, r));
+
+  document.addEventListener('click', function(e) {
+    const updateBtn = e.target.classList && e.target.classList.contains('bite-update-btn')
+      ? e.target
+      : (e.target.closest ? e.target.closest('.bite-update-btn') : null);
+    if (updateBtn) {
+      const rec = biteCodes.get(updateBtn.getAttribute('data-code'));
+      if (rec) openUpdateBite(rec);
+      return;
+    }
+    const viewBtn = e.target.classList && e.target.classList.contains('bite-view-btn')
+      ? e.target
+      : (e.target.closest ? e.target.closest('.bite-view-btn') : null);
+    if (viewBtn) {
+      const rec = biteCodes.get(viewBtn.getAttribute('data-code'));
+      if (rec) openViewBite(rec);
+      return;
+    }
+    const refUpdateBtn = e.target.classList && e.target.classList.contains('referral-update-btn')
+      ? e.target
+      : (e.target.closest ? e.target.closest('.referral-update-btn') : null);
+    if (refUpdateBtn) {
+      const rec = referralCodes.get(refUpdateBtn.getAttribute('data-code'));
+      if (rec) openUpdateReferral(rec);
+      return;
+    }
+    const refViewBtn = e.target.classList && e.target.classList.contains('referral-view-btn')
+      ? e.target
+      : (e.target.closest ? e.target.closest('.referral-view-btn') : null);
+    if (refViewBtn) {
+      const rec = referralCodes.get(refViewBtn.getAttribute('data-code'));
+      if (rec) openViewReferral(rec);
+    }
+  });
+
+  // ========== RECORD DETAIL MODAL ==========
+  function buildRecordMap() {
+    const map = {};
+    scopedBites().forEach(r => { map[r.code] = r; });
+    scopedReferrals().forEach(r => { map[r.code] = r; });
+    if (typeof getAllPurokRecords === 'function') {
+      getAllPurokRecords().forEach(r => { if (r && r.code) map[r.code] = r; });
+    }
+    return map;
+  }
+
+  function isRecordDetailOpen() {
+    const m = document.getElementById('recordDetailModal');
+    return !!(m && m.style.display === 'flex');
+  }
+
+  function renderRecordDetail(code) {
+    const rec = buildRecordMap()[code];
+    if (!rec) return;
+
+    const iconEl = document.getElementById('recordDetailIcon');
+    if (iconEl) {
+      if (rec.type === 'AnimalBite') iconEl.innerHTML = '<i class="fa-solid fa-paw"></i>';
+      else if (rec.type === 'Referral') iconEl.innerHTML = '<i class="fa-solid fa-arrow-up-right-dots"></i>';
+      else if (rec.type === 'Child') iconEl.innerHTML = '<i class="fa-solid fa-child"></i>';
+      else if (rec.type === 'Mother') iconEl.innerHTML = '<i class="fa-solid fa-person-pregnant"></i>';
+    }
+    const nameEl = document.getElementById('recordDetailName');
+    if (nameEl) nameEl.textContent = rec.name;
+    const metaEl = document.getElementById('recordDetailMeta');
+    if (metaEl) metaEl.textContent = `${rec.type} · ${rec.code} · Purok ${rec.purok} · ${rec.address || 'No address'}`;
+
+    const body = document.getElementById('recordDetailBody');
+    if (!body) return;
+
+    let html = '';
+    if (rec.type === 'AnimalBite') {
+      const badge = pepStatusClass[rec.pepStatus] || 'status-yellow';
+      const lost = rec.pepStatus === 'Due';
+      html = `
+        <div class="detail-banner ${lost ? 'warn' : 'success'}">
+          <i class="fa-solid ${lost ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
+          <span>${lost
+            ? 'Patient is overdue for the next post-exposure rabies dose — follow up immediately.'
+            : `${rec.pepStatus} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${(rec.doses || []).length}/4 doses given).`}</span>
+        </div>
+        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
+        <div class="chips-label">PEP schedule received:</div>
+        <div class="chip-row">${pepDoseHTML(rec)}</div>
+        <div class="chips-label">Visit details:</div>
+        <div class="detail-grid">
+          <div class="detail-row ${rec.rig ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.rig ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+            <span class="detail-label">RIG Given</span>
+            <span class="detail-status">${rec.rig ? 'Yes' : 'No'}</span>
+          </div>
+          <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
+            <span class="detail-label">Referred To</span>
+            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
+          </div>
+          <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Next PEP Dose</span>
+            <span class="detail-status">${formatDate(rec.nextPepDate)}</span>
+          </div>
+        </div>
+        <div class="detail-summary" style="font-size:11px; color:var(--text-muted);">
+          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
+        </div>
+      `;
+    } else if (rec.type === 'Referral') {
+      const badge = referralStatusClass[rec.referralStatus] || 'status-yellow';
+      html = `
+        <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
+          <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
+          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+        </div>
+        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-grid">
+          <div class="detail-row ok">
+            <i class="fa-solid fa-hospital"></i>
+            <span class="detail-label">Facility</span>
+            <span class="detail-status">${rec.referredTo || '—'}</span>
+          </div>
+          <div class="detail-row ok">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Refer Date</span>
+            <span class="detail-status">${formatDate(rec.referDate)}</span>
+          </div>
+          <div class="detail-row ${badge === 'status-yellow' ? 'miss' : 'ok'}">
+            <i class="fa-solid ${badge === 'status-yellow' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
+            <span class="detail-label">Referral Status</span>
+            <span class="detail-status">${rec.referralStatus}</span>
+          </div>
+        </div>
+      `;
+    } else {
+      // Child / Mother passthrough — reuse the same lineage so shared pages stay consistent
+      const had = Array.isArray(rec.vaccines) ? rec.vaccines : [];
+      const level = parseInt(String(rec.ttDose).replace(/\D/g, ''), 10) || 0;
+      const vaxCodes = typeof VACCINES !== 'undefined' ? VACCINES : ['BCG', 'OPV', 'IPV', 'PENTA', 'PCV', 'MCV1', 'MCV2'];
+      if (rec.type === 'Child') {
+        const missingNames = vaxCodes.filter(v => !had.includes(v));
+        html = `
+          <div class="detail-banner ${missingNames.length === 0 ? 'success' : 'warn'}">
+            <i class="fa-solid ${missingNames.length === 0 ? 'fa-shield-halved' : 'fa-triangle-exclamation'}"></i>
+            <span>${missingNames.length === 0 ? 'Fully vaccinated — all routine vaccine doses received.' : `${missingNames.length} of ${vaxCodes.length} routine vaccine(s) still missing.`}</span>
+          </div>
+          <div class="detail-summary">${had.length}/${vaxCodes.length} vaccines received</div>
+          <div class="chips-label">Not yet vaccinated:</div>
+          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${n}</span>`).join('') || '<span class="chip-missing" style="background:transparent;color:var(--accent-green);">None</span>'}</div>
+        `;
+      } else if (typeof rec.ttDose !== 'undefined') {
+        html = `
+          <div class="detail-banner ${level >= 5 && rec.iron ? 'success' : 'warn'}">
+            <i class="fa-solid ${level >= 5 && rec.iron ? 'fa-shield-halved' : 'fa-triangle-exclamation'}"></i>
+            <span>Maternal record — current TT level ${level > 0 ? `TT ${level}` : 'none yet'}${rec.iron ? ' · iron supplementation taken.' : ' · iron supplementation missing.'}</span>
+          </div>
+          <div class="detail-summary">TT ${level}/5 · Iron ${rec.iron ? 'Received' : 'Missing'}</div>
+        `;
+      }
+    }
+
+    body.innerHTML = html;
+    const modal = document.getElementById('recordDetailModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeRecordDetail() {
+    const modal = document.getElementById('recordDetailModal');
+    if (modal) modal.style.display = 'none';
+    const body = document.getElementById('recordDetailBody');
+    if (body) body.innerHTML = '';
+  }
+
+  const closeRecordDetailBtn = document.getElementById('closeRecordDetailBtn');
+  if (closeRecordDetailBtn) closeRecordDetailBtn.addEventListener('click', closeRecordDetail);
+
+  // Capture-phase fallback so name clicks always open the detail modal
+  document.addEventListener('click', function(e) {
+    const el = e.target && e.target.closest ? e.target.closest('[data-code]') : null;
+    if (!el) return;
+    const code = el.getAttribute('data-code');
+    if (!code) return;
+    renderRecordDetail(code);
+  }, true);
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    if (isRecordDetailOpen()) {
+      closeRecordDetail();
+    } else {
+      if (encodeBiteModal && encodeBiteModal.style.display === 'flex') encodeBiteModal.style.display = 'none';
+      if (encodeReferralModal && encodeReferralModal.style.display === 'flex') encodeReferralModal.style.display = 'none';
+      if (viewBiteModal && viewBiteModal.style.display === 'flex') viewBiteModal.style.display = 'none';
+      if (viewReferralModal && viewReferralModal.style.display === 'flex') viewReferralModal.style.display = 'none';
+      if (updateBiteModal && updateBiteModal.style.display === 'flex') updateBiteModal.style.display = 'none';
+      if (updateReferralModal && updateReferralModal.style.display === 'flex') updateReferralModal.style.display = 'none';
+    }
+  });
+
+  // Close modals when clicking outside the content area
+  window.addEventListener('click', (event) => {
+    if (event.target === encodeBiteModal) closeBiteModal();
+    if (event.target === encodeReferralModal) closeReferralModal();
+    if (event.target === viewBiteModal) closeViewBite();
+    if (event.target === viewReferralModal) closeViewReferral();
+    if (event.target === updateBiteModal) closeUpdateBite();
+    if (event.target === updateReferralModal) closeUpdateReferral();
+    if (event.target === document.getElementById('recordDetailModal')) closeRecordDetail();
+  });
+
+  // ========== PRINT ==========
+  const btnPrintBiteRef = document.getElementById('btnPrintBiteRef');
+  if (btnPrintBiteRef) {
+    btnPrintBiteRef.addEventListener('click', () => {
+      const dateEl = document.querySelector('.print-date-text');
+      if (dateEl) dateEl.textContent = new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' });
+
+      const biteActive = document.getElementById('bite-panel').classList.contains('active');
+      const prevState = biteActive
+        ? { page: bitePageIndex, size: bitePageSize }
+        : { page: referralPageIndex, size: referralPageSize };
+
+      if (biteActive) {
+        bitePageIndex = 0;
+        bitePageSize = 'all';
+        renderBiteTable();
+      } else {
+        referralPageIndex = 0;
+        referralPageSize = 'all';
+        renderReferralTable();
+      }
+      setTimeout(() => {
+        window.print();
+        if (biteActive) {
+          bitePageIndex = prevState.page;
+          bitePageSize = prevState.size;
+          renderBiteTable();
+        } else {
+          referralPageIndex = prevState.page;
+          referralPageSize = prevState.size;
+          renderReferralTable();
+        }
+      }, 60);
+    });
+  }
+
+  // ========== INIT ==========
+  renderBiteTable();
+  renderReferralTable();
+  applyPurokScoping();
+
+  // Start clock
+  setInterval(updateClock, 1000);
+  updateClock();
+});

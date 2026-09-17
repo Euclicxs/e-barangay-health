@@ -68,40 +68,41 @@
     'total-records': 'totalRecordsModal',
     'overdue': 'overdueModal',
     'due-this-month': 'dueThisMonthModal',
-    'completed': 'completedModal'
+    'completed': 'completedModal',
+    'animal-bite': 'animalBiteModal'
   };
 
   // Sample fallback data (used when shared purok data is not available, e.g. tests)
   const sampleData = {
     totalRecords: [
-      { name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Calachuchi', status: 'Due This Month' },
-      { name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Bougainvillea', status: 'Completed' },
-      { name: 'AMARAH BASTATAS', age: '2 mos', sex: 'Female', purok: 'Walingwaling', status: 'Overdue' },
-      { name: 'LUKA BENAVENTE', age: '2 mos', sex: 'Male', purok: 'Walingwaling', status: 'Overdue' },
-      { name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Walingwaling', status: 'Due This Month' },
-      { name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Walingwaling', status: 'Due This Month' },
-      { name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Walingwaling', status: 'Completed' },
-      { name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Walingwaling', status: 'Completed' },
-      { name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Walingwaling', status: 'Completed' },
-      { name: 'RAIDEN BRYCE MACAY', age: '2 mos', sex: 'Male', purok: 'Walingwaling', status: 'Completed' }
+      { name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Panaghiusa', status: 'Due This Month' },
+      { name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Mauswagon', status: 'Completed' },
+      { name: 'AMARAH BASTATAS', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Overdue' },
+      { name: 'LUKA BENAVENTE', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Overdue' },
+      { name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Due This Month' },
+      { name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Due This Month' },
+      { name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Completed' },
+      { name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Completed' },
+      { name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Completed' },
+      { name: 'RAIDEN BRYCE MACAY', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Completed' }
     ],
     overdue: [
-      { name: 'AMARAH BASTATAS', type: 'Child', age: '2 mos', sex: 'Female', purok: 'Walingwaling', overdue: '7 days' },
-      { name: 'LUKA BENAVENTE', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Walingwaling', overdue: '5 days' },
-      { name: 'GINO GULLES', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Walingwaling', overdue: '4 days' },
-      { name: 'Cristina Mae Navarro', type: 'Maternal', age: '28 yrs', sex: 'Female', purok: 'Sampaguita', overdue: '3 days' },
-      { name: 'Analiza Joy Soriano', type: 'Maternal', age: '25 yrs', sex: 'Female', purok: 'Santan', overdue: '2 days' }
+      { name: 'AMARAH BASTATAS', type: 'Child', age: '2 mos', sex: 'Female', purok: 'Bayanihan', overdue: '7 days' },
+      { name: 'LUKA BENAVENTE', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Bayanihan', overdue: '5 days' },
+      { name: 'GINO GULLES', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Bayanihan', overdue: '4 days' },
+      { name: 'Cristina Mae Navarro', type: 'Maternal', age: '28 yrs', sex: 'Female', purok: 'San Isidro', overdue: '3 days' },
+      { name: 'Analiza Joy Soriano', type: 'Maternal', age: '25 yrs', sex: 'Female', purok: 'Tahimik', overdue: '2 days' }
     ],
     dueThisMonth: [
-      { name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Calachuchi', dueDate: 'Aug 25, 2026' },
-      { name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Walingwaling', dueDate: 'Aug 28, 2026' },
-      { name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Walingwaling', dueDate: 'Aug 30, 2026' }
+      { name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Panaghiusa', dueDate: 'Aug 25, 2026' },
+      { name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Bayanihan', dueDate: 'Aug 28, 2026' },
+      { name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Bayanihan', dueDate: 'Aug 30, 2026' }
     ],
     completed: [
-      { name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Bougainvillea', visitDate: 'Aug 15, 2026' },
-      { name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Walingwaling', visitDate: 'Aug 18, 2026' },
-      { name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Walingwaling', visitDate: 'Aug 20, 2026' },
-      { name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Walingwaling', visitDate: 'Aug 21, 2026' }
+      { name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Mauswagon', visitDate: 'Aug 15, 2026' },
+      { name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Bayanihan', visitDate: 'Aug 18, 2026' },
+      { name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Bayanihan', visitDate: 'Aug 20, 2026' },
+      { name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Bayanihan', visitDate: 'Aug 21, 2026' }
     ]
   };
 
@@ -238,13 +239,42 @@
             <td>${formatDateLabel(r.lastVisitDate)}</td>
           </tr>
         `).join('') || '<tr><td colspan="4" style="color:#64748b;">No completed visits yet for your assigned puroks.</td></tr>';
+    } else if (modalType === 'animal-bite') {
+      const tbody = document.getElementById('animalBiteTable');
+      if (!tbody) return;
+      const rows = records
+        .filter(r => r.type === 'AnimalBite' || r.type === 'Referral')
+        .map(r => {
+          const isBite = r.type === 'AnimalBite';
+          const date = isBite ? r.biteDate : r.referDate;
+          const status = isBite ? r.pepStatus : r.referralStatus;
+          return `
+            <tr>
+              <td><strong class="clickable-name" data-code="${r.code}" title="View case details">${r.name}</strong></td>
+              <td><span class="badge badge-${isBite ? 'cyan' : 'red'}">${isBite ? 'Animal Bite' : 'Referral'}</span></td>
+              <td>${r.purok}</td>
+              <td>${formatDateLabel(date)}</td>
+              <td><span class="status-pill status-${biteStatusPill(status)}">• ${status}</span></td>
+            </tr>
+          `;
+        }).join('');
+      tbody.innerHTML = rows || '<tr><td colspan="5" style="color:#64748b;">No animal bite or referral records for your assigned puroks.</td></tr>';
     }
+  }
+
+  function biteStatusPill(status) {
+    if (status === 'Due' || status === 'Rejected' || status === 'Overdue') return 'red';
+    if (status === 'On-going' || status === 'Pending') return 'yellow';
+    if (status === 'Referred' || status === 'Accepted') return 'cyan';
+    return 'green'; // Complete / Completed
   }
 
   // Render the dashboard widgets from live scoped data
   function renderLiveDashboard(records) {
     const childRecords = records.filter(r => r.type === 'Child');
     const motherRecords = records.filter(r => r.type === 'Mother');
+    const biteRecords = records.filter(r => r.type === 'AnimalBite');
+    const referralRecords = records.filter(r => r.type === 'Referral');
     const overdueRecords = records.filter(r => r.status === 'Overdue');
     const dueChildRecords = childRecords.filter(r => r.status === 'Due This Month');
     const completedChildRecords = childRecords.filter(r => r.status === 'Completed');
@@ -257,6 +287,8 @@
     const overdueSubEl = document.getElementById('overdueSubText');
     const dueCountEl = document.getElementById('dueThisMonthCountStat');
     const completedCountEl = document.getElementById('completedCountStat');
+    const biteCountEl = document.getElementById('biteCountStat');
+    const biteSubEl = document.getElementById('biteSubText');
 
     if (totalCountEl) totalCountEl.textContent = childRecords.length;
     if (overdueCountEl) overdueCountEl.textContent = overdueRecords.length;
@@ -265,6 +297,8 @@
     }
     if (dueCountEl) dueCountEl.textContent = dueChildRecords.length;
     if (completedCountEl) completedCountEl.textContent = completedChildRecords.length;
+    if (biteCountEl) biteCountEl.textContent = biteRecords.length + referralRecords.length;
+    if (biteSubEl) biteSubEl.textContent = `${biteRecords.length} PEP cases · ${referralRecords.length} referrals`;
 
     // Child Immunization Summary (first 3 children)
     const childList = document.getElementById('childSummaryList');
@@ -292,6 +326,27 @@
           <span class="status-pill status-${statusPillClass(r.status)}">• ${r.status}</span>
         </li>
       `).join('') || '<li><div><strong>No maternal records</strong><span>No mothers in your assigned puroks.</span></div></li>';
+    }
+
+    // Animal Bite & Referral Summary (first 3 bite/referral records)
+    const biteList = document.getElementById('biteSummaryList');
+    if (biteList) {
+      const combined = [];
+      biteRecords.forEach(r => combined.push({ rec: r, isBite: true }));
+      referralRecords.forEach(r => combined.push({ rec: r, isBite: false }));
+      biteList.innerHTML = combined.slice(0, 3).map(({ rec, isBite }) => {
+        const status = isBite ? rec.pepStatus : rec.referralStatus;
+        const date = isBite ? rec.biteDate : rec.referDate;
+        return `
+          <li>
+            <div>
+              <strong class="clickable-name" data-code="${rec.code}" title="View case details">${rec.name}</strong>
+              <span>${isBite ? 'Animal bite' : 'Referral'} · Purok ${rec.purok} · ${formatDateLabel(date)}</span>
+            </div>
+            <span class="status-pill status-${biteStatusPill(status)}">• ${status}</span>
+          </li>
+        `;
+      }).join('') || '<li><div><strong>No bite/referral records</strong><span>No cases in your assigned puroks.</span></div></li>';
     }
 
     // Purok Breakdown (children per assigned purok)
@@ -326,7 +381,7 @@
         const names = assignedKeys.map(k => purokData[k] ? purokData[k].name : k);
         subtitle.textContent = `Summary of health records for ${names.map(n => `Purok ${n}`).join(' & ')}`;
       } else {
-        subtitle.textContent = 'Summary of health records for Brgy. New Katipunan, Matanao';
+        subtitle.textContent = 'Summary of health records for Brgy. Poblacion, Matanao';
       }
     }
     const assignedPuroksEl = document.getElementById('userAssignedPuroks');
@@ -448,10 +503,16 @@
     if (!rec) return;
 
     const isChild = rec.type === 'Child';
+    const isAnimalBite = rec.type === 'AnimalBite';
+    const isReferral = rec.type === 'Referral';
     const iconEl = document.getElementById('recordDetailIcon');
-    if (iconEl) iconEl.innerHTML = isChild
-      ? '<i class="fa-solid fa-child"></i>'
-      : '<i class="fa-solid fa-person-pregnant"></i>';
+    if (iconEl) {
+      iconEl.innerHTML = isAnimalBite
+        ? '<i class="fa-solid fa-paw"></i>'
+        : (isReferral ? '<i class="fa-solid fa-arrow-up-right-dots"></i>' : (isChild
+          ? '<i class="fa-solid fa-child"></i>'
+          : '<i class="fa-solid fa-person-pregnant"></i>'));
+    }
     const nameEl = document.getElementById('recordDetailName');
     if (nameEl) nameEl.textContent = rec.name;
     const metaEl = document.getElementById('recordDetailMeta');
@@ -463,7 +524,72 @@
     const vaxCodes = typeof VACCINES !== 'undefined' ? VACCINES : ['BCG', 'OPV', 'IPV', 'PENTA', 'PCV', 'MCV1', 'MCV2'];
 
     let html = '';
-    if (isChild) {
+    if (isAnimalBite) {
+      const had = Array.isArray(rec.doses) ? rec.doses : [];
+      const missed = (rec.pepStatus === 'Due' || rec.pepStatus === 'On-going');
+      html = `
+        <div class="detail-banner ${missed ? 'warn' : 'success'}">
+          <i class="fa-solid ${missed ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
+          <span>${missed
+            ? `${rec.pepStatus} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
+            : `${rec.pepStatus} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${had.length}/4 doses given).`}</span>
+        </div>
+        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
+        ${typeof PEP_DOSES !== 'undefined' ? `
+        <div class="chips-label">PEP schedule received:</div>
+        <div class="chip-row">
+          ${PEP_DOSES.map(label => {
+            const has = had.includes(label);
+            return `<span class="chip-missing" style="${has ? 'background:rgba(34,197,94,0.15);color:var(--accent-green);' : ''}"><i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${label}</span>`;
+          }).join('')}
+        </div>` : ''}
+        <div class="detail-grid">
+          <div class="detail-row ${rec.rig ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.rig ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+            <span class="detail-label">RIG Given</span>
+            <span class="detail-status">${rec.rig ? 'Yes' : 'No'}</span>
+          </div>
+          <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
+            <span class="detail-label">Referred To</span>
+            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
+          </div>
+          <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Next PEP Dose</span>
+            <span class="detail-status">${formatDateLabel(rec.nextPepDate)}</span>
+          </div>
+        </div>
+        <div class="detail-summary" style="font-size:11px; color:#64748b;">
+          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
+        </div>
+      `;
+    } else if (isReferral) {
+      html = `
+        <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
+          <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
+          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+        </div>
+        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-grid">
+          <div class="detail-row ok">
+            <i class="fa-solid fa-hospital"></i>
+            <span class="detail-label">Facility</span>
+            <span class="detail-status">${rec.referredTo || '—'}</span>
+          </div>
+          <div class="detail-row ok">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Refer Date</span>
+            <span class="detail-status">${formatDateLabel(rec.referDate)}</span>
+          </div>
+          <div class="detail-row ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'miss' : 'ok'}">
+            <i class="fa-solid ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
+            <span class="detail-label">Referral Status</span>
+            <span class="detail-status">${rec.referralStatus}</span>
+          </div>
+        </div>
+      `;
+    } else if (isChild) {
       const had = Array.isArray(rec.vaccines) ? rec.vaccines : [];
       const missingNames = vaxCodes.filter(v => !had.includes(v));
 

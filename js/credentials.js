@@ -14,7 +14,7 @@ const ADMIN_CREDENTIALS = {
 };
 
 // BHW User Credentials Database
-// Real BHW personnel from Barangay New Katipunan, Matanao, Davao del Sur
+// Real BHW personnel from Barangay Poblacion, Matanao, Davao del Sur
 const BHW_CREDENTIALS = [
   {
     id: 'bhw001',
@@ -25,7 +25,7 @@ const BHW_CREDENTIALS = [
     dob: '1985-03-15',
     password: 'prelin123',
     status: 'active',
-    assignedPuroks: ['calachuchi', 'daisy'],
+    assignedPuroks: ['panaghiusa', 'mauswagon'],
     lastLogin: new Date(Date.now() - 3600000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -38,7 +38,7 @@ const BHW_CREDENTIALS = [
     dob: '1987-06-22',
     password: 'flora123',
     status: 'active',
-    assignedPuroks: ['calachuchi', 'daisy'],
+    assignedPuroks: ['countryhomes', 'sanisidro'],
     lastLogin: new Date(Date.now() - 7200000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -51,7 +51,7 @@ const BHW_CREDENTIALS = [
     dob: '1982-09-10',
     password: 'virginia123',
     status: 'active',
-    assignedPuroks: ['bougainvillea'],
+    assignedPuroks: ['santonino'],
     lastLogin: new Date(Date.now() - 86400000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -64,7 +64,7 @@ const BHW_CREDENTIALS = [
     dob: '1990-02-25',
     password: 'rosalie123',
     status: 'active',
-    assignedPuroks: ['walingwaling'],
+    assignedPuroks: ['tahimik', 'bayanihan'],
     lastLogin: new Date(Date.now() - 172800000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -77,7 +77,7 @@ const BHW_CREDENTIALS = [
     dob: '1988-11-18',
     password: 'jessie123',
     status: 'active',
-    assignedPuroks: ['walingwaling'],
+    assignedPuroks: ['pagasa', 'pagibig'],
     lastLogin: new Date(Date.now() - 259200000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -90,7 +90,7 @@ const BHW_CREDENTIALS = [
     dob: '1991-04-07',
     password: 'rosevilla123',
     status: 'active',
-    assignedPuroks: ['sampaguita'],
+    assignedPuroks: ['acacia', 'pobmatanao'],
     lastLogin: new Date(Date.now() - 345600000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -103,7 +103,7 @@ const BHW_CREDENTIALS = [
     dob: '1986-08-14',
     password: 'margarita123',
     status: 'active',
-    assignedPuroks: ['santan'],
+    assignedPuroks: ['malinawon', 'mahayahay'],
     lastLogin: new Date(Date.now() - 432000000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   },
@@ -116,7 +116,7 @@ const BHW_CREDENTIALS = [
     dob: '1989-12-03',
     password: 'bernardita123',
     status: 'active',
-    assignedPuroks: ['rose'],
+    assignedPuroks: ['santoninovillage'],
     lastLogin: new Date(Date.now() - 518400000).toISOString(),
     createdAt: new Date('2024-01-15').toISOString()
   }

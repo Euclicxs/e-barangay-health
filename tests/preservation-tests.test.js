@@ -724,7 +724,7 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
       
       if (paragraph) {
         console.log('Brand paragraph text:', paragraph.textContent.trim());
-        expect(paragraph.textContent).toContain('Katipunan');
+        expect(paragraph.textContent).toContain('Poblacion');
       }
       
       console.log('✓ Brand text elements are present and correct');
@@ -783,7 +783,7 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
   console.log('Property 9: Stat Card Structure Preservation (Not Click Behavior)');
   console.log('='.repeat(70));
   
-  test('Preservation 9.1: Dashboard has four stat cards with data-modal attributes', () => {
+  test('Preservation 9.1: Dashboard has five stat cards with data-modal attributes', () => {
     const { dom, document, window } = setupDashboard();
     
     try {
@@ -793,9 +793,9 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
       
       console.log('Stat cards with data-modal found:', statCards.length);
       
-      expect(statCards.length).toBe(4);
+      expect(statCards.length).toBe(5);
       
-      const expectedModalTypes = ['total-records', 'overdue', 'due-this-month', 'completed'];
+      const expectedModalTypes = ['total-records', 'overdue', 'due-this-month', 'completed', 'animal-bite'];
       
       expectedModalTypes.forEach(modalType => {
         const card = document.querySelector(`.stat-card[data-modal="${modalType}"]`);

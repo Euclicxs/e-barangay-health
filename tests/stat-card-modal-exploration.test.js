@@ -326,9 +326,9 @@ function runTests() {
       const statCards = document.querySelectorAll('.stat-card[data-modal]');
       
       console.log('=== Bug Investigation: Click Handler Attachment ===');
-      console.log('Total stat cards with data-modal:', statCards.length);
-      
-      expect(statCards.length).toBe(4); // Should have 4 stat cards
+console.log('Total stat cards with data-modal:', statCards.length);
+
+      expect(statCards.length).toBe(5); // 4 original stat cards + Animal Bite Cases (5th)
       
       statCards.forEach((card, index) => {
         const modalType = card.getAttribute('data-modal');
@@ -357,7 +357,8 @@ function runTests() {
         'total-records': 'totalRecordsModal',
         'overdue': 'overdueModal',
         'due-this-month': 'dueThisMonthModal',
-        'completed': 'completedModal'
+        'completed': 'completedModal',
+        'animal-bite': 'animalBiteModal'
       };
       
       console.log('=== Bug Investigation: Modal ID Mapping ===');

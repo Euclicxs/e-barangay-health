@@ -632,7 +632,11 @@ document.addEventListener('DOMContentLoaded', () => {
     pageRows.forEach(({ rec, purokName, status }) => {
       const typeTag = rec.type === 'Child'
         ? `<span class="type-pill type-child"><i class="fa-solid fa-child"></i> Child</span>`
-        : `<span class="type-pill type-mother"><i class="fa-solid fa-person-pregnant"></i> Mother</span>`;
+        : (rec.type === 'Mother'
+          ? `<span class="type-pill type-mother"><i class="fa-solid fa-person-pregnant"></i> Mother</span>`
+          : (rec.type === 'AnimalBite'
+            ? `<span class="type-pill type-bite"><i class="fa-solid fa-paw"></i> Animal Bite</span>`
+            : `<span class="type-pill type-referral"><i class="fa-solid fa-arrow-up-right-dots"></i> Referral</span>`));
 
       let statusPill = '';
       if (status === 'Overdue') {
@@ -1336,10 +1340,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!rec) return;
 
     const isChild = rec.type === 'Child';
+    const isAnimalBite = rec.type === 'AnimalBite';
+    const isReferral = rec.type === 'Referral';
     const iconEl = document.getElementById('recordDetailIcon');
-    if (iconEl) iconEl.innerHTML = isChild
-      ? '<i class="fa-solid fa-child"></i>'
-      : '<i class="fa-solid fa-person-pregnant"></i>';
+    if (iconEl) iconEl.innerHTML = isAnimalBite
+      ? '<i class="fa-solid fa-paw"></i>'
+      : (isReferral ? '<i class="fa-solid fa-arrow-up-right-dots"></i>' : (isChild
+        ? '<i class="fa-solid fa-child"></i>'
+        : '<i class="fa-solid fa-person-pregnant"></i>'));
     setElText('recordDetailName', rec.name);
     setElText('recordDetailMeta', `${rec.type} · ${rec.code} · Purok ${rec.purok} · ${rec.address || 'No address'}`);
 
@@ -1347,7 +1355,72 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!body) return;
 
     let html = '';
-    if (isChild) {
+    if (isAnimalBite) {
+      const had = Array.isArray(rec.doses) ? rec.doses : [];
+      const missed = rec.pepStatus === 'Due' || rec.pepStatus === 'On-going';
+      const pepLabels = typeof PEP_DOSES !== 'undefined' ? PEP_DOSES : ['D0', 'D3', 'D7', 'D28'];
+      html = `
+        <div class="detail-banner ${missed ? 'warn' : 'success'}">
+          <i class="fa-solid ${missed ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
+          <span>${missed
+            ? `${rec.pepStatus} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
+            : `${rec.pepStatus} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${had.length}/4 doses given).`}</span>
+        </div>
+        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
+        <div class="chips-label">PEP schedule received:</div>
+        <div class="chip-row">
+          ${pepLabels.map(label => {
+            const has = had.includes(label);
+            return `<span class="chip-missing" style="${has ? 'background:rgba(34,197,94,0.15);color:#16a34a;' : ''}"><i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${label}</span>`;
+          }).join('')}
+        </div>
+        <div class="detail-grid">
+          <div class="detail-row ${rec.rig ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.rig ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+            <span class="detail-label">RIG Given</span>
+            <span class="detail-status">${rec.rig ? 'Yes' : 'No'}</span>
+          </div>
+          <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
+            <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
+            <span class="detail-label">Referred To</span>
+            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
+          </div>
+          <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Next PEP Dose</span>
+            <span class="detail-status">${rec.nextPepDate ? String(rec.nextPepDate) : '—'}</span>
+          </div>
+        </div>
+        <div class="detail-summary" style="font-size:11px; color:#64748b;">
+          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
+        </div>
+      `;
+    } else if (isReferral) {
+      html = `
+        <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
+          <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
+          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+        </div>
+        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-grid">
+          <div class="detail-row ok">
+            <i class="fa-solid fa-hospital"></i>
+            <span class="detail-label">Facility</span>
+            <span class="detail-status">${rec.referredTo || '—'}</span>
+          </div>
+          <div class="detail-row ok">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span class="detail-label">Refer Date</span>
+            <span class="detail-status">${rec.referDate ? String(rec.referDate) : '—'}</span>
+          </div>
+          <div class="detail-row ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'miss' : 'ok'}">
+            <i class="fa-solid ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
+            <span class="detail-label">Referral Status</span>
+            <span class="detail-status">${rec.referralStatus}</span>
+          </div>
+        </div>
+      `;
+    } else if (isChild) {
       const had = Array.isArray(rec.vaccines) ? rec.vaccines : [];
       const missingNames = VACCINES.filter(v => !had.includes(v));
 

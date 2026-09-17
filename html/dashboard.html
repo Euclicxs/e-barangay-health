@@ -19,7 +19,7 @@
         </div>
         <div class="brand-text">
           <h2>E-Barangay <span>Health</span></h2>
-          <p>Brgy. New Katipunan<br>Matanao, Davao del Sur</p>
+          <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
         </div>
       </div>
     <div class="menu-section">
@@ -44,6 +44,12 @@
             <span>Maternal / Prenatal</span>
           </a>
           <span class="badge badge-red">2</span>
+        </li>
+        <li>
+          <a href="bite-referral.html">
+            <i class="fa-solid fa-paw"></i>
+            <span>Animal Bite & Referral</span>
+          </a>
         </li>
       </ul>
     </div>
@@ -79,7 +85,7 @@
     <header class="top-header">
       <div class="header-right" style="margin-left: auto;">
         <div class="location-tag">
-          <i class="fa-solid fa-location-dot"></i> Brgy. New Katipunan, Matanao
+          <i class="fa-solid fa-location-dot"></i> Brgy. Poblacion, Matanao
         </div>
         <div class="icon-btn"><i class="fa-solid fa-bell"></i></div>
         <div class="time-display">
@@ -92,7 +98,7 @@
       <!-- DASHBOARD STATS OVERVIEW -->
       <section class="dashboard-header">
         <h1>Dashboard Overview</h1>
-        <p id="dashboardSubtitle">Summary of health records for Brgy. New Katipunan, Matanao</p>
+        <p id="dashboardSubtitle">Summary of health records for Brgy. Poblacion, Matanao</p>
       </section>
 
       <section class="stats-grid">
@@ -115,6 +121,11 @@
           <h2 id="completedCountStat">4</h2>
           <h3>Completed Visits</h3>
           <p>Child visits this month</p>
+        </div>
+        <div class="stat-card cyan" style="cursor: pointer;" data-modal="animal-bite">
+          <h2 id="biteCountStat">0</h2>
+          <h3>Animal Bite Cases</h3>
+          <p id="biteSubText">PEP cases &amp; referrals</p>
         </div>
       </section>
 
@@ -212,13 +223,21 @@
         </div>
       </section>
 
-      <!-- MATERNAL CARE COVERAGE -->
+      <!-- MATERNAL CARE COVERAGE & ANIMAL BITE SUMMARY -->
       <section class="two-col-grid">
         <div class="content-card">
           <div class="card-header">
             <h3><i class="fa-solid fa-heart-pulse text-cyan"></i> Maternal Care Coverage</h3>
           </div>
           <div class="breakdown-list" id="dashboardMaternalCoverage"></div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-paw text-cyan"></i> Animal Bite &amp; Referral Summary</h3>
+            <a href="bite-referral.html" class="btn-action">View All &rarr;</a>
+          </div>
+          <ul class="data-list" id="biteSummaryList"></ul>
         </div>
       </section>
 
@@ -355,6 +374,40 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn-primary" data-close="completedModal"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="animalBiteModal" class="modal">
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-box">
+          <div class="modal-icon" style="background: #8b5cf6;"><i class="fa-solid fa-paw"></i></div>
+          <div>
+            <h2>Animal Bite Cases</h2>
+            <p>Anti-rabies PEP cases &amp; referrals logged by your team</p>
+          </div>
+        </div>
+        <button type="button" class="close-btn" data-close="animalBiteModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>PATIENT NAME</th>
+                <th>TYPE</th>
+                <th>PUROK</th>
+                <th>BITE / REFER DATE</th>
+                <th>PEP / REFERRAL STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="animalBiteTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" data-close="animalBiteModal"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</button>
       </div>
     </div>
   </div>

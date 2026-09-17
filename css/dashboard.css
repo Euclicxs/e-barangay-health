@@ -212,7 +212,7 @@ html, body {
 .dashboard-header h1 { font-size: 20px; font-weight: 700; color: white; }
 .dashboard-header p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
-.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .stat-card { background-color: var(--bg-card); border: 1px solid var(--border-color); padding: 16px 20px; border-radius: 10px; }
 .stat-card h2 { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
 .stat-card h3 { font-size: 13px; color: var(--text-main); font-weight: 600; }
@@ -222,6 +222,7 @@ html, body {
 .stat-card.red h2 { color: var(--accent-red); }
 .stat-card.yellow h2 { color: var(--accent-yellow); }
 .stat-card.green h2 { color: var(--accent-green); }
+.stat-card.cyan h2 { color: var(--accent-cyan); }
 
 /* TWO COLUMN CARDS LAYOUT */
 .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
@@ -242,6 +243,7 @@ html, body {
 .status-yellow { background: rgba(245, 158, 11, 0.15); color: var(--accent-yellow); }
 .status-green { background: rgba(34, 197, 94, 0.15); color: var(--accent-green); }
 .status-red { background: rgba(239, 68, 68, 0.15); color: var(--accent-red); }
+.status-cyan { background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); }
 
 /* BREAKDOWN & VACCINE PROGRESS BARS */
 .breakdown-list, .coverage-list { display: flex; flex-direction: column; gap: 12px; }
@@ -2326,7 +2328,7 @@ button:not([class*="btn"]) {
 
 
 /* ============================================================
-   RECORD DETAIL MODAL — remaining vaccines / injections per person
+   RECORD DETAIL MODAL ï¿½ remaining vaccines / injections per person
    ============================================================ */
 .record-detail-modal {
   max-width: 480px;

@@ -1279,6 +1279,16 @@ table tr:hover {
   color: #9f1239 !important;
 }
 
+.type-pill.type-bite {
+  background: #cffafe !important;
+  color: #0e7490 !important;
+}
+
+.type-pill.type-referral {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+}
+
 /* Progress bars */
 .progress-bg {
   background: #e2e8f0 !important;

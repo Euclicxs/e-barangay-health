@@ -142,6 +142,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const totalVisits = allRecords.length;
   const completedTotal = allRecords.filter(item => item.status === 'Completed').length;
 
+  // Animal bite & referral stats (scoped)
+  const biteRecords = allRecords.filter(item => item.rec.type === 'AnimalBite');
+  const referralRecords = allRecords.filter(item => item.rec.type === 'Referral');
+  const totalBites = biteRecords.length;
+  const totalReferrals = referralRecords.length;
+  const pepDueCount = biteRecords.filter(item => item.rec.pepStatus === 'Due').length;
+  const pepOngoingCount = biteRecords.filter(item => item.rec.pepStatus === 'On-going').length;
+  const pepCompleteCount = biteRecords.filter(item => item.rec.pepStatus === 'Complete').length;
+  const pepReferredCount = biteRecords.filter(item => item.rec.pepStatus === 'Referred').length;
+  const refPendingCount = referralRecords.filter(item => item.rec.referralStatus === 'Pending').length;
+  const refAcceptedCount = referralRecords.filter(item => item.rec.referralStatus === 'Accepted').length;
+  const refCompletedCount = referralRecords.filter(item => item.rec.referralStatus === 'Completed').length;
+  const refRejectedCount = referralRecords.filter(item => item.rec.referralStatus === 'Rejected').length;
+
   const totalHouseholds = scopeKeys.reduce((sum, key) => {
     return sum + (typeof purokData !== 'undefined' && purokData[key] ? (Number(purokData[key].households) || 0) : 0);
   }, 0);
@@ -224,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Update the page subtitle with the scope being displayed
   const subtitleEl = document.querySelector('.page-title-section p');
   if (subtitleEl) {
-    const base = 'Generate and download health reports for Brgy. New Katipunan, Matanao';
+    const base = 'Generate and download health reports for Brgy. Poblacion, Matanao';
     const names = scopeKeys.map(getPurokKeyName);
     subtitleEl.textContent = assignedKeysPresent()
       ? `${base} — Showing assigned puroks: ${names.join(' · ')}`
@@ -278,6 +292,18 @@ document.addEventListener('DOMContentLoaded', () => {
       rows.push(`<p><span class="dot ${bpDot}"></span> High BP: <strong class="${bpText}">${bpPct}%</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${highBpCount}/${totalMothers})</span></p>`);
       listEl.innerHTML = rows.join('');
       console.log(`Maternal coverage: iron=${ironCount}, highBP=${highBpCount}, ttReach=${ttReach.slice(1).join(',')}`);
+    }
+  }
+  if (reportCards.length >= 5) {
+    const listEl = reportCards[4].querySelector('.report-stats-list');
+    if (listEl) {
+      listEl.innerHTML = `
+        <p><span class="dot ${totalBites ? 'yellow-dot' : 'green-dot'}"></span> Animal Bite Cases: <strong>${totalBites}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${pepDueCount} due · ${pepOngoingCount} on-going)</span></p>
+        <p><span class="dot ${pepDueCount > 0 ? 'red-dot' : 'green-dot'}"></span> PEP Due: <strong class="${pepDueCount > 0 ? 'text-red' : 'text-green'}">${pepDueCount}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${pepCompleteCount} complete · ${pepReferredCount} referred)</span></p>
+        <p><span class="dot ${totalReferrals ? 'yellow-dot' : 'green-dot'}"></span> Referrals Logged: <strong>${totalReferrals}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${refPendingCount} pending · ${refAcceptedCount} accepted)</span></p>
+        <p><span class="dot ${refCompletedCount > 0 ? 'green-dot' : 'yellow-dot'}"></span> Referrals Completed: <strong class="${refCompletedCount > 0 ? 'text-green' : 'text-yellow'}">${refCompletedCount}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${refRejectedCount} rejected)</span></p>
+      `;
+      console.log(`Animal bite report: bites=${totalBites}, referrals=${totalReferrals}`);
     }
   }
 
@@ -455,6 +481,34 @@ document.addEventListener('DOMContentLoaded', () => {
     return csv;
   }
 
+  function csvField(value) {
+    const str = value === null || typeof value === 'undefined' ? '' : String(value);
+    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  }
+
+  function buildAnimalBiteCsv() {
+    let csv = 'Type,Code,Name,Age,Sex,Purok,Bite_Date,Animal,Category,PEP_Status,Referred_To,Referral_Status,Refer_Date\n';
+    biteRecords.forEach(item => {
+      const r = item.rec;
+      csv += `Animal Bite,${csvField(r.code)},${csvField(r.name)},${csvField(r.age)},${csvField(r.sex)},${csvField(item.purok)},${csvField(r.biteDate)},${csvField(r.animal)},${csvField(r.category)},${csvField(r.pepStatus)},${csvField(r.referredTo)},,\n`;
+    });
+    referralRecords.forEach(item => {
+      const r = item.rec;
+      csv += `Referral,${csvField(r.code)},${csvField(r.name)},${csvField(r.age)},${csvField(r.sex)},${csvField(item.purok)},,,,,${csvField(r.referredTo)},${csvField(r.referralStatus)},${csvField(r.referDate)}\n`;
+    });
+    csv += `\nAnimal Bite Cases,${totalBites}\n`;
+    csv += `PEP Due,${pepDueCount}\n`;
+    csv += `PEP On-going,${pepOngoingCount}\n`;
+    csv += `PEP Complete,${pepCompleteCount}\n`;
+    csv += `PEP Referred,${pepReferredCount}\n`;
+    csv += `Referrals Logged,${totalReferrals}\n`;
+    csv += `Referrals Pending,${refPendingCount}\n`;
+    csv += `Referrals Accepted,${refAcceptedCount}\n`;
+    csv += `Referrals Completed,${refCompletedCount}\n`;
+    csv += `Referrals Rejected,${refRejectedCount}\n`;
+    return csv;
+  }
+
   function triggerDownload(content, filename) {
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
@@ -468,7 +522,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function matchingCsvFor(title) {
-    if (totalChildren === 0 && totalMothers === 0) return buildMonthlyCsv();
+    if (totalChildren === 0 && totalMothers === 0 && totalBites === 0 && totalReferrals === 0) return buildMonthlyCsv();
+    if (title.includes('Animal Bite')) return buildAnimalBiteCsv();
     if (title.includes('Vaccination')) return buildVaccinationCsv();
     if (title.includes('Accomplishment')) return buildMonthlyCsv();
     if (title.includes('Maternal') || title.includes('Prenatal')) return buildMaternalCsv();
