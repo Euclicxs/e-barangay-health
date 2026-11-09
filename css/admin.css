@@ -3640,3 +3640,41 @@ button:not([class*="btn"]) {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ==========================================================================
+   ui.css compatibility block (Phase 2 link removal requires these rules)
+   ========================================================================== */
+.pager-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.pager-btn:hover:not(:disabled):not(.active) { border-color: #06b6d4; color: #0891b2; }
+.pager-btn.active { background: #06b6d4; border-color: #06b6d4; color: #ffffff; }
+.pager-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pager-info { text-align: center; color: #64748b; font-size: 0.85rem; padding: 6px 0 2px; }
+.btn-tbl-slip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn-tbl-slip:hover { background: #e0f7fa; border-color: #06b6d4; color: #0891b2; }
+@media print {
+  body:not(.printing-slip) .no-print { display: none !important; }
+}

@@ -1,0 +1,15 @@
+# Local secrets / environment
+config.local.php
+
+# Backend runtime artifacts
+backend/logs/*
+!backend/logs/.gitkeep
+backend/storage/*
+!backend/storage/.gitkeep
+backend/data/*
+!backend/data/.gitkeep
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
