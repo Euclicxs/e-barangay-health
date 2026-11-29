@@ -1,8 +1,27 @@
-document.addEventListener('DOMContentLoaded', () => {
-  // Require a logged-in user. Admins view all puroks; BHWs are scoped to assigned puroks.
-  const currentSession = typeof getSession === 'function' ? getSession() : null;
-  if (!currentSession) {
-    window.location.href = 'index.html';
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  // Require a verified server session. Admin and BHW roles remain scope-controlled by the API.
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || !['bhw', 'admin'].includes(me.user.role)) {
+      window.location.href = '/e-barangay-health/html/index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = '/e-barangay-health/html/index.html';
     return;
   }
 
@@ -27,9 +46,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Logout functionality
   const logoutBtn = document.querySelector('.btn-logout');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
-        clearSession();
+        try {
+          await clearSession();
+        } catch (err) {
+          /* still navigate away */
+        }
         window.location.href = 'index.html';
       }
     });
@@ -140,7 +163,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ========== DATA LAYER ==========
   const pepStatusClass = { 'Complete': 'status-green', 'On-going': 'status-yellow', 'Due': 'status-red', 'Referred': 'status-cyan' };
-  const referralStatusClass = { 'Pending': 'status-yellow', 'Accepted': 'status-cyan', 'Completed': 'status-green', 'Rejected': 'status-red' };
+  const referralStatusClass = {
+    'Created': 'status-yellow',
+    'Pending': 'status-yellow',
+    'Received': 'status-cyan',
+    'Under Follow-up': 'status-cyan',
+    'Completed': 'status-green',
+    'Rejected': 'status-red',
+    'Cancelled': 'status-red'
+  };
 
   function scopedBites() {
     if (typeof getAnimalBiteRecords !== 'function') return [];
@@ -150,6 +181,41 @@ document.addEventListener('DOMContentLoaded', () => {
   function scopedReferrals() {
     if (typeof getReferralRecords !== 'function') return [];
     return getReferralRecords().filter(item => getScopeKeys().includes(item.purokKey));
+  }
+
+  function api() {
+    return window.ApiClient || null;
+  }
+
+  function purokIdFor(key) {
+    if (typeof purokData === 'undefined' || !purokData[key]) return null;
+    return purokData[key].id || null;
+  }
+
+  function numberOrNull(value) {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function collectDoses(form) {
+    const doses = [];
+    if (!form) return doses;
+    form.querySelectorAll('.vaccine-row').forEach(row => {
+      const code = row.getAttribute('data-dose');
+      const check = row.querySelector('.dose-check');
+      if (code && check && check.checked) doses.push(code);
+    });
+    return doses;
+  }
+
+  async function refreshBiteReferralData() {
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+    renderBiteTable();
+    renderReferralTable();
+    applyPurokScoping();
   }
 
   function formatDate(dateStr) {
@@ -418,12 +484,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderReferralSummary() {
     const all = scopedReferrals();
-    const counts = { 'Pending': 0, 'Accepted': 0, 'Completed': 0, 'Rejected': 0 };
+    const counts = { 'Created': 0, 'Pending': 0, 'Accepted': 0, 'Received': 0, 'Under Follow-up': 0, 'Completed': 0, 'Rejected': 0, 'Cancelled': 0 };
     all.forEach(rec => { if (counts.hasOwnProperty(rec.referralStatus)) counts[rec.referralStatus] += 1; });
 
     const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     setText('refPendingCount', counts.Pending);
-    setText('refAcceptedCount', counts.Accepted);
+    setText('refAcceptedCount', counts.Received + (counts.Accepted || 0));
     setText('refCompletedCount', counts.Completed);
     setText('refRejectedCount', counts.Rejected);
     setText('referralTabCount', all.length);
@@ -516,11 +582,67 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const encodeBiteForm = document.getElementById('encodeBiteForm');
   if (encodeBiteForm) {
-    encodeBiteForm.addEventListener('submit', (e) => {
+    encodeBiteForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('New animal bite case successfully saved!');
-      closeBiteModal();
-      encodeBiteForm.reset();
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const purokSelect = document.getElementById('encodeBitePurokSelect');
+      const purokKey = purokSelect ? purokSelect.value : '';
+      const purokId = purokIdFor(purokKey);
+      if (!purokId) {
+        window.alert('Please select a purok before saving.');
+        return;
+      }
+
+      const first = document.getElementById('encodeBiteFirstName');
+      const last = document.getElementById('encodeBiteLastName');
+      const vaccinated = document.getElementById('encodeBiteVaccinated');
+      const rig = document.getElementById('encodeBiteRig');
+      const doses = collectDoses(encodeBiteForm);
+
+      const payload = {
+        name: `${(first && first.value) || ''} ${(last && last.value) || ''}`.trim(),
+        purok_id: purokId,
+        sex: document.getElementById('encodeBiteSex')?.value || '',
+        age: numberOrNull(document.getElementById('encodeBiteAge')?.value),
+        address: document.getElementById('encodeBiteAddress')?.value.trim() || '',
+        contact: document.getElementById('encodeBiteContact')?.value.trim() || '',
+        biteDate: document.getElementById('encodeBiteDate')?.value || null,
+        animal: document.getElementById('encodeBiteAnimal')?.value || '',
+        animalStatus: document.getElementById('encodeBiteOwnership')?.value || '',
+        animalVaccinated: vaccinated ? vaccinated.value === 'Yes' : false,
+        category: document.getElementById('encodeBiteCategory')?.value || '',
+        woundCare: document.getElementById('encodeBiteWoundCare')?.value || '',
+        rig: rig ? rig.value === 'Yes' : false,
+        doses,
+        nextPepDate: document.getElementById('encodeBiteDate')?.value || null,
+        referredBy: typeof getCurrentUserName === 'function' ? getCurrentUserName() : '',
+      };
+
+      const submitBtn = encodeBiteForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().post('/animal-bite-cases', payload);
+        await refreshBiteReferralData();
+        closeBiteModal();
+        encodeBiteForm.reset();
+        window.alert('New animal bite case successfully saved!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
     });
   }
 
@@ -538,11 +660,60 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const encodeReferralForm = document.getElementById('encodeReferralForm');
   if (encodeReferralForm) {
-    encodeReferralForm.addEventListener('submit', (e) => {
+    encodeReferralForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('New referral successfully logged!');
-      closeReferralModal();
-      encodeReferralForm.reset();
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const purokSelect = document.getElementById('encodeReferralPurokSelect');
+      const purokKey = purokSelect ? purokSelect.value : '';
+      const purokId = purokIdFor(purokKey);
+      if (!purokId) {
+        window.alert('Please select a purok before saving.');
+        return;
+      }
+
+      const first = document.getElementById('encodeReferralFirstName');
+      const last = document.getElementById('encodeReferralLastName');
+
+      const payload = {
+        name: `${(first && first.value) || ''} ${(last && last.value) || ''}`.trim(),
+        purok_id: purokId,
+        patientType: document.getElementById('encodeReferralType')?.value || '',
+        referDate: document.getElementById('encodeReferralDate')?.value || null,
+        address: document.getElementById('encodeReferralAddress')?.value.trim() || '',
+        referredTo: document.getElementById('encodeReferralFacility')?.value || '',
+        referralStatus: document.getElementById('encodeReferralStatus')?.value || 'Pending',
+        reason: document.getElementById('encodeReferralReason')?.value.trim() || '',
+        referredBy: (document.getElementById('referralReferredByInput')?.value || '').trim(),
+      };
+
+      const submitBtn = encodeReferralForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().post('/referrals', payload);
+        await refreshBiteReferralData();
+        closeReferralModal();
+        encodeReferralForm.reset();
+        if (referredByInput) {
+          referredByInput.value = typeof getCurrentUserName === 'function' ? getCurrentUserName() : '';
+        }
+        window.alert('New referral successfully logged!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
     });
   }
 
@@ -627,7 +798,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setSlipText('slipStubFacility', rec.referredTo);
 
     const refId = slipRefId(rec);
-    const payload = `${refId}|${slipVal(rec.code)}|${slipVal(rec.name)}`;
+    const qrToken = slipVal(rec.qr_token || rec.qrToken);
+    const payload = qrToken !== '&mdash;' && qrToken
+      ? `EBH-REF:${qrToken}`
+      : `EBH-REF:${refId}`;
     const qrHost = document.getElementById('slipQrCode');
     const fallback = document.getElementById('slipQrFallback');
     if (fallback) fallback.textContent = `Referral Code: ${refId}`;
@@ -719,9 +893,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ========== UPDATE MODALS ==========
   const updateBiteModal = document.getElementById('updateBiteModal');
+  let currentBiteRec = null;
 
   function openUpdateBite(item) {
     if (!updateBiteModal) return;
+    currentBiteRec = item || null;
     const subtitle = document.getElementById('updateBiteSubtitle');
     if (subtitle) subtitle.textContent = item.name || 'Patient record';
 
@@ -750,22 +926,80 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const updateBiteForm = document.getElementById('updateBiteForm');
   if (updateBiteForm) {
-    updateBiteForm.addEventListener('submit', (e) => {
+    updateBiteForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('Animal bite case successfully updated!');
-      closeUpdateBite();
+      if (!currentBiteRec) {
+        window.alert('Error: No animal bite case selected');
+        return;
+      }
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const rigEl = document.getElementById('updateBiteRig');
+      const payload = {
+        doses: collectDoses(updateBiteForm),
+        nextPepDate: document.getElementById('updateBiteNextPepDate')?.value || null,
+        referredTo: document.getElementById('updateBiteReferredTo')?.value.trim() || '',
+        woundCare: document.getElementById('updateBiteWoundCare')?.value || 'None',
+        rig: rigEl ? rigEl.value === 'Yes' : false,
+      };
+
+      const submitBtn = updateBiteForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().put('/animal-bite-cases/' + currentBiteRec.id, payload);
+        await refreshBiteReferralData();
+        closeUpdateBite();
+        currentBiteRec = null;
+        window.alert('Animal bite case successfully updated!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
+    });
+  }
+
+  const deleteUpdateBiteBtn = document.getElementById('deleteUpdateBiteBtn');
+  if (deleteUpdateBiteBtn) {
+    deleteUpdateBiteBtn.addEventListener('click', async () => {
+      if (!currentBiteRec || !api()) return;
+      if (!window.confirm('Delete this animal bite record? This action cannot be undone.')) return;
+      try {
+        await api().del('/animal-bite-cases/' + currentBiteRec.id);
+        await refreshBiteReferralData();
+        closeUpdateBite();
+        currentBiteRec = null;
+        window.alert('Animal bite record deleted successfully.');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      }
     });
   }
 
   const updateReferralModal = document.getElementById('updateReferralModal');
+  let currentReferralRec = null;
 
   function openUpdateReferral(item) {
     if (!updateReferralModal) return;
+    currentReferralRec = item || null;
     const subtitle = document.getElementById('updateReferralSubtitle');
     if (subtitle) subtitle.textContent = item.name || 'Patient record';
 
-    const statusSelect = updateReferralModal.querySelector('select');
+    const statusSelect = document.getElementById('updateReferralStatus');
     if (statusSelect) statusSelect.value = item.referralStatus || 'Pending';
+    const remarks = document.getElementById('updateReferralRemarks');
+    if (remarks) remarks.value = item.reason || '';
 
     updateReferralModal.style.display = 'flex';
   }
@@ -778,25 +1012,78 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const updateReferralForm = document.getElementById('updateReferralForm');
   if (updateReferralForm) {
-    updateReferralForm.addEventListener('submit', (e) => {
+    updateReferralForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('Referral status successfully updated!');
-      closeUpdateReferral();
+      if (!currentReferralRec) {
+        window.alert('Error: No referral selected');
+        return;
+      }
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const payload = {
+        referralStatus: document.getElementById('updateReferralStatus')?.value || 'Pending',
+        reason: document.getElementById('updateReferralRemarks')?.value.trim() || '',
+      };
+
+      const submitBtn = updateReferralForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().put('/referrals/' + currentReferralRec.id, payload);
+        await refreshBiteReferralData();
+        closeUpdateReferral();
+        currentReferralRec = null;
+        window.alert('Referral status successfully updated!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
     });
   }
 
-  // Row action buttons (delegated — rows render after binding time)
-  const biteCodes = new Map();
-  scopedBites().forEach(r => biteCodes.set(r.code, r));
-  const referralCodes = new Map();
-  scopedReferrals().forEach(r => referralCodes.set(r.code, r));
+  const deleteUpdateReferralBtn = document.getElementById('deleteUpdateReferralBtn');
+  if (deleteUpdateReferralBtn) {
+    deleteUpdateReferralBtn.addEventListener('click', async () => {
+      if (!currentReferralRec || !api()) return;
+      if (!window.confirm('Delete this referral record? This action cannot be undone.')) return;
+      try {
+        await api().del('/referrals/' + currentReferralRec.id);
+        await refreshBiteReferralData();
+        closeUpdateReferral();
+        currentReferralRec = null;
+        window.alert('Referral record deleted successfully.');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      }
+    });
+  }
+
+  // Row action buttons (delegated — rows render after binding time).
+  // Look records up fresh each click so refreshes never leave stale maps behind.
+  function biteByCode(code) {
+    return scopedBites().find(r => r.code === code) || null;
+  }
+  function referralByCode(code) {
+    return scopedReferrals().find(r => r.code === code) || null;
+  }
 
   document.addEventListener('click', function(e) {
     const updateBtn = e.target.classList && e.target.classList.contains('bite-update-btn')
       ? e.target
       : (e.target.closest ? e.target.closest('.bite-update-btn') : null);
     if (updateBtn) {
-      const rec = biteCodes.get(updateBtn.getAttribute('data-code'));
+      const rec = biteByCode(updateBtn.getAttribute('data-code'));
       if (rec) openUpdateBite(rec);
       return;
     }
@@ -804,7 +1091,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? e.target
       : (e.target.closest ? e.target.closest('.bite-view-btn') : null);
     if (viewBtn) {
-      const rec = biteCodes.get(viewBtn.getAttribute('data-code'));
+      const rec = biteByCode(viewBtn.getAttribute('data-code'));
       if (rec) openBiteSlip(rec);
       return;
     }
@@ -812,7 +1099,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? e.target
       : (e.target.closest ? e.target.closest('.referral-update-btn') : null);
     if (refUpdateBtn) {
-      const rec = referralCodes.get(refUpdateBtn.getAttribute('data-code'));
+      const rec = referralByCode(refUpdateBtn.getAttribute('data-code'));
       if (rec) openUpdateReferral(rec);
       return;
     }
@@ -820,7 +1107,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? e.target
       : (e.target.closest ? e.target.closest('.referral-view-btn') : null);
     if (refViewBtn) {
-      const rec = referralCodes.get(refViewBtn.getAttribute('data-code'));
+      const rec = referralByCode(refViewBtn.getAttribute('data-code'));
       if (rec) openViewReferral(rec);
     }
   });

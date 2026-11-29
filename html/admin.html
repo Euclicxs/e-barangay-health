@@ -40,6 +40,12 @@
               <span>Login History</span>
             </a>
           </li>
+          <li>
+            <a href="#" class="nav-link" data-section="audit-trail">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span>Audit Trail</span>
+            </a>
+          </li>
         </ul>
       </div>
 
@@ -159,6 +165,46 @@
               <tbody id="usersTableBody">
                 <!-- User rows will be populated by JavaScript -->
               </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIT TRAIL SECTION -->
+      <section id="audit-trail-section" class="content-section no-print">
+        <div class="section-header">
+          <h1><i class="fa-solid fa-shield-halved"></i> Audit Trail</h1>
+          <p>Administrator-only record of important system actions</p>
+        </div>
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list-check"></i> System Activity</h3>
+            <div class="history-filters">
+              <select id="auditActionFilter" aria-label="Audit action filter">
+                <option value="">All actions</option>
+                <option value="create">Create</option>
+                <option value="update">Update</option>
+                <option value="delete">Delete</option>
+                <option value="login">Login</option>
+                <option value="logout">Logout</option>
+                <option value="referral_status_change">Referral status change</option>
+                <option value="purok_assignment_change">Purok assignment change</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-container">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Record identifier</th>
+                </tr>
+              </thead>
+              <tbody id="auditTrailTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -874,10 +920,10 @@
     </div>
   </div>
 
-  <script src="../js/credentials.js?v=20260917c"></script>
-  <script src="../js/session.js?v=20260917c"></script>
   <script src="../js/purok-data.js?v=20260917c"></script>
+  <script src="../js/api-client.js?v=20261124a"></script>
+  <script src="../js/data-store.js?v=20261124a"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="../js/admin.js?v=20260917c"></script>
+  <script src="../js/admin.js?v=20261124a"></script>
 </body>
 </html>

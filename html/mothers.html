@@ -150,8 +150,8 @@
         </div>
         <div class="status-summary">
           <span class="text-red">• Overdue <strong>2</strong></span>
-          <span class="text-yellow">• Due This Month <strong>3</strong></span>
-          <span class="text-green">• Completed <strong>3</strong></span>
+          <span class="text-yellow">• Due This Month <strong id="motherDueCount">—</strong></span>
+          <span class="text-green">• Completed <strong id="motherCompletedCount">—</strong></span>
         </div>
       </div>
 
@@ -221,19 +221,19 @@
         <div class="form-grid">
           <div class="form-group">
             <label>MOTHER'S FIRST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeMotherFirstName" required>
           </div>
           <div class="form-group">
             <label>LAST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeMotherLastName" required>
           </div>
           <div class="form-group">
             <label>AGE</label>
-            <input type="number" placeholder="e.g. 28" required>
+            <input type="number" id="encodeMotherAge" placeholder="e.g. 28" required>
           </div>
           <div class="form-group">
             <label>CONTACT NO.</label>
-            <input type="text" placeholder="09XX-XXX-XXXX">
+            <input type="text" id="encodeMotherContact" placeholder="09XX-XXX-XXXX">
           </div>
         </div>
 
@@ -264,19 +264,19 @@
         <div class="form-grid">
           <div class="form-group">
             <label>WEIGHT (KG)</label>
-            <input type="number" step="0.1" placeholder="e.g. 62.0">
+            <input type="number" step="0.1" id="encodeMotherWeight" placeholder="e.g. 62.0">
           </div>
           <div class="form-group">
             <label>BLOOD PRESSURE (MMHG)</label>
-            <input type="text" placeholder="e.g. 120/80">
+            <input type="text" id="encodeMotherBP" placeholder="e.g. 120/80">
           </div>
           <div class="form-group">
             <label>PULSE RATE (BPM)</label>
-            <input type="number" placeholder="e.g. 82">
+            <input type="number" id="encodeMotherPR" placeholder="e.g. 82">
           </div>
           <div class="form-group">
             <label>TEMPERATURE (°C)</label>
-            <input type="number" step="0.1" placeholder="e.g. 36.7">
+            <input type="number" step="0.1" id="encodeMotherTemp" placeholder="e.g. 36.7">
           </div>
         </div>
 
@@ -286,7 +286,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label>T.T DOSE NUMBER</label>
-            <select>
+            <select id="encodeMotherTT">
               <option value="">— Select Dose —</option>
               <option value="T.T 1">T.T 1</option>
               <option value="T.T 2">T.T 2</option>
@@ -297,13 +297,13 @@
           </div>
           <div class="form-group">
             <label>T.T DATE ADMINISTERED</label>
-            <input type="date">
+            <input type="date" id="encodeMotherTTDate">
           </div>
         </div>
 
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>IRON / FOLIC ACID SUPPLEMENTATION DATE</label>
-          <input type="date">
+          <input type="date" id="encodeMotherIronDate">
         </div>
 
         <!-- FOOTER -->
@@ -450,6 +450,7 @@
         </div>
         
         <div class="modal-footer">
+          <button type="button" class="btn-danger" id="deleteUpdateMaternalBtn"><i class="fa-solid fa-trash"></i> Delete Record</button>
           <button type="button" class="btn-cancel" id="cancelUpdateMaternalBtn">Cancel</button>
           <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Update Record</button>
         </div>
@@ -501,9 +502,9 @@
       </div>
     </div>
   </div>
-  <script src="../js/session.js?v=20260912c"></script>
-  <script src="../js/credentials.js?v=20260912c"></script>
   <script src="../js/purok-data.js?v=20260912c"></script>
-  <script src="../js/maternal.js?v=20260912c"></script>
+  <script src="../js/api-client.js?v=20261125g"></script>
+  <script src="../js/data-store.js?v=20261125g"></script>
+  <script src="../js/maternal.js?v=20261125g"></script>
 </body>
 </html>

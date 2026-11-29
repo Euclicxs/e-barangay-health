@@ -7,7 +7,11 @@
     "test": "node tests/logo-path-exploration.test.js && node tests/sidebar-structure-exploration.test.js && node tests/stat-card-modal-exploration.test.js && node tests/preservation-tests.test.js && node tests/bite-referral-module.test.js && node tests/admin-animal-bite-section.test.js",
     "test:bugfix": "node tests/logo-path-exploration.test.js && node tests/sidebar-structure-exploration.test.js && node tests/stat-card-modal-exploration.test.js && node tests/preservation-tests.test.js && node tests/bite-referral-module.test.js && node tests/admin-animal-bite-section.test.js",
     "test:exploration": "node tests/logo-path-exploration.test.js && node tests/sidebar-structure-exploration.test.js && node tests/stat-card-modal-exploration.test.js",
-    "test:preservation": "node tests/preservation-tests.test.js"
+    "test:preservation": "node tests/preservation-tests.test.js",
+    "test:api": "node scripts/test-api.js",
+    "db:migrate": "php backend/bin/migrate.php",
+    "db:seed": "node scripts/export-fixture.js && php backend/bin/seed.php",
+    "db:reconcile": "php backend/bin/reconcile.php"
   },
   "repository": {
     "type": "git",

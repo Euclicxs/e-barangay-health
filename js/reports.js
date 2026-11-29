@@ -1,6 +1,27 @@
-document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - page is BHW-only now
-  if (!validateSession('bhw')) {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  // Validate the server session before loading BHW-only reports.
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || me.user.role !== 'bhw') {
+      window.location.href = '/e-barangay-health/html/index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = '/e-barangay-health/html/index.html';
     return;
   }
 
@@ -64,9 +85,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Logout functionality
   const logoutBtn = document.querySelector('.btn-logout');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
-        clearSession();
+        try {
+          await clearSession();
+        } catch (err) {
+          /* still navigate away */
+        }
         window.location.href = 'index.html';
       }
     });
@@ -387,34 +412,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========== REPORTS & EXPORTS BUTTONS ==========
-  const btnExportPDF = document.getElementById('btnExportPDF');
-  const btnExportExcel = document.getElementById('btnExportExcel');
   const btnPrintReport = document.getElementById('btnPrintReport');
-
-  if (btnExportPDF) {
-    btnExportPDF.addEventListener('click', () => {
-      const period = document.getElementById('filter-date-display')?.value || 'October 2026';
-      alert(`✅ Export to PDF\n\nGenerating PDF report for: ${period}\n\nThis would download:\n📄 Health Report - ${period}.pdf\n📊 Contains all vaccination data, statistics, and charts`);
-    });
-  }
-
-  if (btnExportExcel) {
-    btnExportExcel.addEventListener('click', () => {
-      const period = document.getElementById('filter-date-display')?.value || 'October 2026';
-      alert(`✅ Export to Excel\n\nGenerating Excel spreadsheet for: ${period}\n\nThis would download:\n📄 Health Data - ${period}.xlsx\n📋 Includes all patient records in tabular format`);
-    });
-  }
 
   if (btnPrintReport) {
     btnPrintReport.addEventListener('click', () => {
-      alert(`🖨️ Print Report\n\nOpening print preview...\n\nThis would open the browser print dialog with a formatted report.`);
+      window.print();
     });
   }
 
   const btnGenerateCustom = document.getElementById('btnGenerateCustom');
   if (btnGenerateCustom) {
     btnGenerateCustom.addEventListener('click', () => {
-      alert(`📊 Generate Custom Report\n\nOpening custom report builder...\n\nThis would allow you to:\n📌 Select specific puroks\n📅 Choose date range\n🗂️ Pick data categories\n📤 Customize output format`);
+      document.getElementById('analyticsPeriod')?.focus();
     });
   }
 
@@ -438,7 +447,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (dateDisplay) dateDisplay.value = fullMonth;
       if (periodTag) periodTag.textContent = `${fullMonth} Health Report`;
 
-      console.log(`Switched to period: ${fullMonth}`);
+      const periodSelect = document.getElementById('analyticsPeriod');
+      const start = document.getElementById('analyticsStart');
+      const end = document.getElementById('analyticsEnd');
+      if (periodSelect) periodSelect.value = 'custom';
+      if (start) {
+        start.hidden = false;
+        const monthIndex = period === 'Aug 2026' ? 7 : (period === 'Sep 2026' ? 8 : 9);
+        start.value = `2026-${String(monthIndex + 1).padStart(2, '0')}-01`;
+      }
+      if (end) {
+        end.hidden = false;
+        const monthIndex = period === 'Aug 2026' ? 7 : (period === 'Sep 2026' ? 8 : 9);
+        const last = new Date(2026, monthIndex + 1, 0);
+        end.value = `2026-${String(monthIndex + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+      }
+      refreshAnalytics();
     });
   });
 
@@ -531,7 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return buildMonthlyCsv();
   }
 
-  // Download PDF buttons — open the print dialog scoped to that report card
+  // Print report-card buttons — open the browser print dialog scoped to that report card
   const pdfButtons = document.querySelectorAll('.btn-report-action:not(.btn-outline)');
   pdfButtons.forEach(btn => {
     btn.addEventListener('click', function() {
@@ -539,7 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const reportTitle = reportCard && reportCard.querySelector('h3') ? reportCard.querySelector('h3').textContent : 'Report';
       const period = dateDisplay ? dateDisplay.value : 'October 2026';
 
-      console.log(`Generating PDF: ${reportTitle} for ${period}`);
+      console.log(`Printing report: ${reportTitle} for ${period}`);
 
       const dateEl = document.querySelector('.print-date-text');
       if (dateEl) dateEl.textContent = new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' });
@@ -656,6 +680,249 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Start clock
+  const analyticsInstances = {};
+  let analyticsData = {};
+
+  function analyticsApi() {
+    return window.ApiClient || null;
+  }
+
+  function buildAnalyticsQuery() {
+    const period = document.getElementById('analyticsPeriod')?.value || 'all';
+    const purokId = document.getElementById('analyticsPurok')?.value || '';
+    const params = new URLSearchParams();
+    params.set('period', period);
+    if (purokId) params.set('purok_id', purokId);
+    if (period === 'custom') {
+      params.set('start_date', document.getElementById('analyticsStart')?.value || '');
+      params.set('end_date', document.getElementById('analyticsEnd')?.value || '');
+    }
+    return params.toString();
+  }
+
+  function renderAnalyticsChart(canvasId, type, labels, values, options) {
+    if (typeof Chart === 'undefined') return;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    if (analyticsInstances[canvasId]) analyticsInstances[canvasId].destroy();
+    if (!labels.length || !values.length || values.every(v => Number(v) === 0)) {
+      const card = canvas.closest('.chart-card');
+      if (card) card.dataset.noData = 'true';
+      canvas.style.display = 'none';
+      let empty = card ? card.querySelector('.empty-state') : null;
+      if (card && !empty) {
+        empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = 'No data available for the selected period.';
+        canvas.parentNode.appendChild(empty);
+      }
+      return;
+    }
+    canvas.style.display = 'block';
+    analyticsInstances[canvasId] = new Chart(canvas, {
+      type,
+      data: {
+        labels,
+        datasets: [{
+          label: (options && options.label) || 'Count',
+          data: values,
+          backgroundColor: (options && options.colors) || ['#06b6d4', '#22c55e', '#eab308', '#ef4444', '#3b82f6', '#ec4899', '#f97316'],
+          borderColor: (options && options.borderColor) || '#0ea5e9',
+          tension: 0.25,
+          fill: false,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: type === 'doughnut' } },
+        scales: type === 'doughnut' ? {} : { y: { beginAtZero: true } },
+      },
+    });
+  }
+
+  function setNoDataMessage(containerId, message) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = `<p>${message}</p>`;
+  }
+
+  async function refreshAnalytics() {
+    const api = analyticsApi();
+    if (!api) return;
+    const query = buildAnalyticsQuery();
+    try {
+      const [overview, puroks, immunization, maternal, bp, bites, workload, prescriptive] =
+        await Promise.all([
+          api.get('/analytics/overview?' + query),
+          api.get('/analytics/puroks?' + query),
+          api.get('/analytics/immunization?' + query),
+          api.get('/analytics/maternal?' + query),
+          api.get('/analytics/blood-pressure?' + query),
+          api.get('/analytics/animal-bite?' + query),
+          api.get('/analytics/bhw-workload?' + query),
+          api.get('/analytics/prescriptive?' + query),
+        ]);
+      analyticsData = { overview, puroks, immunization, maternal, bp, bites, workload, prescriptive };
+
+      const totals = overview.totals || {};
+      const kpi = document.getElementById('analyticsKpiRow');
+      if (kpi) {
+        kpi.innerHTML = [
+          ['total patients', totals.patients],
+          ['total children', totals.children],
+          ['total maternal records', totals.maternal_records],
+          ['immunization records', totals.immunization_records],
+          ['BP records', totals.bp_records],
+          ['animal-bite cases', totals.animal_bite_cases],
+          ['referrals', totals.referrals],
+          ['overdue records', totals.overdue_records],
+        ].map(([label, value]) =>
+          `<div class="report-card"><div class="report-card-header"><div><h3>${String(value ?? 0)}</h3><p>${label}</p></div></div></div>`
+        ).join('');
+      }
+
+      const households = (puroks.puroks || []).reduce((sum, row) => sum + Number(row.households || 0), 0);
+      const householdEl = document.getElementById('monthlyHouseholds');
+      const childEl = document.getElementById('monthlyChildren');
+      const motherEl = document.getElementById('monthlyMothers');
+      if (householdEl) householdEl.textContent = `Households: ${households}`;
+      if (childEl) childEl.textContent = `Children: ${totals.children || 0}`;
+      if (motherEl) motherEl.textContent = `Maternal records: ${totals.maternal_records || 0}`;
+
+      const bhwStats = document.getElementById('bhwReportStats');
+      if (bhwStats) {
+        const bhwRows = workload.workload || [];
+        const active = bhwRows.length;
+        const average = active
+          ? Math.round(bhwRows.reduce((sum, row) => sum + Number(row.workload_score || 0), 0) / active)
+          : 0;
+        bhwStats.innerHTML = `<p>Active BHWs: <strong>${active}</strong></p><p>Average workload score: <strong>${average}</strong></p>`;
+      }
+
+      document.getElementById('legacyReportsCards')?.setAttribute('hidden', 'hidden');
+
+      const purokLabels = (puroks.puroks || []).map(r => r.name);
+      renderAnalyticsChart('purokBarChart', 'bar', purokLabels,
+        (puroks.puroks || []).map(r => Number(r.patients)), { label: 'Patients', colors: '#06b6d4' });
+
+      const imm = immunization.status || {};
+      renderAnalyticsChart('vaccineDonutChart', 'doughnut',
+        ['Completed', 'Due', 'Overdue', 'Scheduled'],
+        [Number(imm.completed || 0), Number(imm.due || 0), Number(imm.overdue || 0), Number(imm.scheduled || 0)],
+        { label: 'Immunization status' });
+      const legend = document.getElementById('immunizationLegend');
+      if (legend) {
+        const labels = ['Completed', 'Due', 'Overdue', 'Scheduled'];
+        legend.innerHTML = labels.map((label, index) => {
+          const value = [imm.completed || 0, imm.due || 0, imm.overdue || 0, imm.scheduled || 0][index];
+          return `<span>${label} <strong>${value}</strong></span>`;
+        }).join('');
+      }
+      const coverageStats = document.getElementById('vaccinationCoverageStats');
+      if (coverageStats) {
+        const coverage = immunization.coverage || [];
+        coverageStats.innerHTML = coverage.length
+          ? coverage.map(row => `<p>${row.purok}: <strong>${row.coverage_pct}%</strong><br><small>${row.completed_children} completed / ${row.eligible_children} eligible children</small></p>`).join('')
+          : '<p>No immunization coverage records for the selected period.</p>';
+      }
+
+      renderAnalyticsChart('maternalTrendChart', 'line',
+        (maternal.activity || []).map(r => r.month),
+        (maternal.activity || []).map(r => Number(r.count)));
+      const maternalStatus = maternal.status || {};
+      renderAnalyticsChart('maternalStatusChart', 'bar',
+        ['Completed', 'Due', 'Overdue', 'Scheduled'],
+        [maternalStatus.completed || 0, maternalStatus.due || 0, maternalStatus.overdue || 0, maternalStatus.scheduled || 0],
+        { label: 'Maternal monitoring records' });
+
+      renderAnalyticsChart('bpTrendChart', 'line',
+        (bp.monthly || []).map(r => r.month),
+        (bp.monthly || []).map(r => Number(r.count)));
+      renderAnalyticsChart('bpPurokChart', 'bar',
+        (bp.by_purok || []).map(r => r.name),
+        (bp.by_purok || []).map(r => Number(r.count)), { label: 'BP readings' });
+
+      renderAnalyticsChart('biteTrendChart', 'line',
+        (bites.monthly || []).map(r => r.month),
+        (bites.monthly || []).map(r => Number(r.count)));
+      renderAnalyticsChart('referralStatusChart', 'doughnut',
+        (bites.referral_status || []).map(r => r.status),
+        (bites.referral_status || []).map(r => Number(r.count)), { label: 'Referral status' });
+
+      renderAnalyticsChart('bhwWorkloadChart', 'bar',
+        (workload.workload || []).map(r => r.name),
+        (workload.workload || []).map(r => Number(r.workload_score)), { label: 'Workload score' });
+
+      const list = document.getElementById('prescriptiveList');
+      if (list) {
+        const recommendations = prescriptive.recommendations || [];
+        list.innerHTML = recommendations.length
+          ? recommendations.map(r => `<p><strong>${r.condition}</strong><br>Supporting metric: ${typeof r.metric === 'object' ? JSON.stringify(r.metric) : r.metric}<br>${r.action}</p>`).join('')
+          : '<p>No rule-based attention items for the selected filters.</p>';
+      }
+    } catch (err) {
+      document.getElementById('analyticsKpiRow')?.replaceChildren();
+      setNoDataMessage('analyticsKpiRow', 'No data available for the selected period.');
+    }
+  }
+
+  async function initializeAnalyticsFilters() {
+    const purokSelect = document.getElementById('analyticsPurok');
+    if (purokSelect) {
+      try {
+        const rows = await (analyticsApi()?.get('/puroks') || []);
+        purokSelect.innerHTML = '<option value="">All Puroks</option>' +
+          (rows || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      } catch (err) {
+        purokSelect.innerHTML = '<option value="">All Puroks</option>';
+      }
+    }
+    const periodSelect = document.getElementById('analyticsPeriod');
+    const start = document.getElementById('analyticsStart');
+    const end = document.getElementById('analyticsEnd');
+    if (periodSelect) {
+      periodSelect.addEventListener('change', () => {
+        const custom = periodSelect.value === 'custom';
+        if (start) start.hidden = !custom;
+        if (end) end.hidden = !custom;
+        if (!custom) refreshAnalytics();
+      });
+    }
+    if (purokSelect) purokSelect.addEventListener('change', refreshAnalytics);
+    if (start) start.addEventListener('change', refreshAnalytics);
+    if (end) end.addEventListener('change', refreshAnalytics);
+  }
+
+  initializeAnalyticsFilters();
+  refreshAnalytics();
+
+  const exportDatabaseReport = document.getElementById('exportDatabaseReport');
+  if (exportDatabaseReport) {
+    exportDatabaseReport.addEventListener('click', async function () {
+      const api = analyticsApi();
+      const type = document.getElementById('databaseReportType')?.value || 'patients';
+      if (!api) return;
+      try {
+        const query = buildAnalyticsQuery();
+        const report = await api.get('/reports/' + type + '?' + query);
+        const columns = report.columns || [];
+        const rows = report.rows || [];
+        const escapeCsv = value => {
+          const text = value === null || typeof value === 'undefined' ? '' : String(value);
+          return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+        };
+        let csv = columns.join(',') + '\n';
+        rows.forEach(row => {
+          csv += columns.map(column => escapeCsv(row[column])).join(',') + '\n';
+        });
+        triggerDownload(csv, (report.title || type).replace(/\s+/g, '_') + '.csv');
+      } catch (err) {
+        alert(api.errorMessage(err));
+      }
+    });
+  }
+
   setInterval(updateClock, 1000);
   updateClock();
 });

@@ -40,14 +40,12 @@
             <i class="fa-solid fa-child"></i>
             <span>Children</span>
           </a>
-          <span class="badge badge-red">3</span>
         </li>
         <li>
           <a href="mothers.html">
             <i class="fa-solid fa-person-pregnant"></i>
             <span>Mothers</span>
           </a>
-          <span class="badge badge-red">2</span>
         </li>
         <li>
           <a href="bites.html">
@@ -113,6 +111,17 @@
         <p>Generate and download health reports for Brgy. Poblacion, Matanao</p>
       </section>
 
+      <section class="charts-two-col" id="analyticsExtraCharts">
+        <div class="chart-card"><div class="chart-header"><div><h3>Prenatal Visits Over Time</h3><p>Number of visits by month</p></div></div><div class="chart-container"><canvas id="maternalTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Maternal Monitoring Status</h3><p>Scheduled, due, overdue, and completed</p></div></div><div class="chart-container"><canvas id="maternalStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring Records by Month</h3><p>Monitoring activity trend</p></div></div><div class="chart-container"><canvas id="bpTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring by Purok</h3><p>Reading count</p></div></div><div class="chart-container"><canvas id="bpPurokChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Animal Bite Cases Over Time</h3><p>Cases by month</p></div></div><div class="chart-container"><canvas id="biteTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Referral Status Distribution</h3><p>Pending, accepted, completed, rejected</p></div></div><div class="chart-container"><canvas id="referralStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BHW Workload</h3><p>Overdue follow-ups plus pending referrals</p></div></div><div class="chart-container"><canvas id="bhwWorkloadChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Action-Oriented Recommendations</h3><p>Rule-based operational attention</p></div></div><div id="prescriptiveList" class="report-stats-list"></div></div>
+      </section>
+
       <!-- FILTER BAR -->
       <section class="filter-bar-card">
         <div class="filter-controls">
@@ -125,13 +134,40 @@
             <button class="btn-quick-date" data-period="Aug 2026">Aug 2026</button>
             <button class="btn-quick-date" data-period="Sep 2026">Sep 2026</button>
             <button class="btn-quick-date active" data-period="Oct 2026">Oct 2026</button>
+            <select id="analyticsPeriod" aria-label="Analytics period">
+              <option value="all">All time</option>
+              <option value="current_month">Current month</option>
+              <option value="previous_month">Previous month</option>
+              <option value="current_quarter">Current quarter</option>
+              <option value="current_year">Current year</option>
+              <option value="custom">Custom range</option>
+            </select>
+            <select id="analyticsPurok" aria-label="Analytics Purok">
+              <option value="">All Puroks</option>
+            </select>
+            <input type="date" id="analyticsStart" aria-label="Start date" hidden>
+            <input type="date" id="analyticsEnd" aria-label="End date" hidden>
+            <select id="databaseReportType" aria-label="Database report type">
+              <option value="patients">Patient Report</option>
+              <option value="maternal">Maternal Report</option>
+              <option value="immunization">Immunization Report</option>
+              <option value="blood-pressure">BP Monitoring Report</option>
+              <option value="animal-bites">Animal Bite Report</option>
+              <option value="referrals">Referral Report</option>
+              <option value="puroks">Purok Report</option>
+              <option value="follow-ups">Follow-up Report</option>
+              <option value="bhw-workload">BHW Workload Report</option>
+            </select>
+            <button type="button" id="exportDatabaseReport" class="btn-quick-date"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
         <div class="active-report-tag" id="active-period-tag">October 2026 Health Report</div>
       </section>
 
+      <section id="analyticsKpiRow" class="reports-three-col" aria-label="Health analytics summary"></section>
+
       <!-- TOP CARDS ROW: 3 REPORT MODULES -->
-      <section class="reports-three-col">
+      <section class="reports-three-col" id="legacyReportsCards">
         <!-- 1. Barangay Monthly Health Accomplishment Report -->
         <div class="report-card">
           <div class="report-card-header">
@@ -142,13 +178,13 @@
             </div>
           </div>
           <div class="report-stats-list">
-            <p>? Total Households Covered: <strong>120</strong></p>
-            <p>? Children Immunized This Month: <strong>10</strong></p>
-            <p>? Pregnant Mothers Checked: <strong>8</strong></p>
+            <p id="monthlyHouseholds">Loading household data...</p>
+            <p id="monthlyChildren">Loading child data...</p>
+            <p id="monthlyMothers">Loading maternal data...</p>
           </div>
           <div class="report-actions">
-            <button class="btn-report-action btn-cyan-fill"><i class="fa-solid fa-download"></i> Download Monthly Summary (PDF)</button>
-            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export Data (CSV)</button>
+            <button class="btn-report-action btn-cyan-fill"><i class="fa-solid fa-print"></i> Print Monthly Summary</button>
+            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
 
@@ -161,18 +197,12 @@
               <p>Child Immunization completion rates per vaccine type</p>
             </div>
           </div>
-          <div class="report-stats-list monospace-stats">
-            <p><span class="dot green-dot"></span> BCG: <strong class="text-green">90%</strong></p>
-            <p><span class="dot green-dot"></span> OPV: <strong class="text-green">70%</strong></p>
-            <p><span class="dot green-dot"></span> IPV: <strong class="text-green">60%</strong></p>
-            <p><span class="dot green-dot"></span> PENTA: <strong class="text-green">50%</strong></p>
-            <p><span class="dot green-dot"></span> PCV: <strong class="text-green">60%</strong></p>
-            <p><span class="dot green-dot"></span> MCV1: <strong class="text-green">40%</strong></p>
-            <p><span class="dot green-dot"></span> MCV2: <strong class="text-green">30%</strong></p>
+          <div class="report-stats-list monospace-stats" id="vaccinationCoverageStats">
+            <p>Loading vaccination coverage...</p>
           </div>
           <div class="report-actions">
-            <button class="btn-report-action btn-green-fill"><i class="fa-solid fa-download"></i> Download PDF Report</button>
-            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export Excel/CSV</button>
+            <button class="btn-report-action btn-green-fill"><i class="fa-solid fa-print"></i> Print Report</button>
+            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
 
@@ -185,14 +215,12 @@
               <p>Monthly visit summary by BHW operator</p>
             </div>
           </div>
-          <div class="report-stats-list monospace-stats">
-            <p>? <strong>18</strong> total visits</p>
-            <p>? <strong>2</strong> BHWs active</p>
-            <p>? Coverage: <strong class="text-purple">100%</strong></p>
+          <div class="report-stats-list monospace-stats" id="bhwReportStats">
+            <p>Loading BHW workload data...</p>
           </div>
           <div class="report-actions">
-            <button class="btn-report-action btn-purple-fill"><i class="fa-solid fa-download"></i> Download PDF Report</button>
-            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export Excel/CSV</button>
+            <button class="btn-report-action btn-purple-fill"><i class="fa-solid fa-print"></i> Print Report</button>
+            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
 
@@ -208,8 +236,8 @@
           <div class="report-stats-list monospace-stats" id="maternalCoverageStats">
           </div>
           <div class="report-actions">
-            <button class="btn-report-action btn-pink-fill"><i class="fa-solid fa-download"></i> Download PDF Report</button>
-            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export Excel/CSV</button>
+            <button class="btn-report-action btn-pink-fill"><i class="fa-solid fa-print"></i> Print Report</button>
+            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
 
@@ -225,8 +253,8 @@
           <div class="report-stats-list monospace-stats" id="animalBiteReportStats">
           </div>
           <div class="report-actions">
-            <button class="btn-report-action btn-cyan-fill"><i class="fa-solid fa-download"></i> Download PDF Report</button>
-            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export Excel/CSV</button>
+            <button class="btn-report-action btn-cyan-fill"><i class="fa-solid fa-print"></i> Print Report</button>
+            <button class="btn-report-action btn-outline"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
         </div>
       </section>
@@ -263,15 +291,9 @@
           <div class="donut-container">
             <canvas id="vaccineDonutChart"></canvas>
           </div>
-         <div class="donut-legend">
-  <span><span class="legend-box bg-cyan"></span> BCG <strong>9</strong></span>
-  <span><span class="legend-box bg-green"></span> OPV <strong>7</strong></span>
-  <span><span class="legend-box bg-yellow"></span> IPV <strong>6</strong></span>
-  <span><span class="legend-box bg-red"></span> PENTA <strong>8</strong></span>
-  <span><span class="legend-box bg-blue"></span> PCV <strong>5</strong></span>
-  <span><span class="legend-box bg-pink"></span> MCV1 <strong>4</strong></span>
-  <span><span class="legend-box bg-orange"></span> MCV2 <strong>3</strong></span>
-</div>
+         <div class="donut-legend" id="immunizationLegend">
+           <span>Loading immunization status...</span>
+         </div>
           <button class="btn-donut-export"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
         </div>
       </section>
@@ -280,9 +302,9 @@
   </div>
 
   <script src="../js/navigation.js"></script>
-  <script src="../js/session.js"></script>
-  <script src="../js/credentials.js"></script>
   <script src="../js/purok-data.js"></script>
-  <script src="../js/reports.js"></script>
+  <script src="../js/api-client.js?v=20261125g"></script>
+  <script src="../js/data-store.js?v=20261125g"></script>
+  <script src="../js/reports.js?v=20261125g"></script>
 </body>
 </html>

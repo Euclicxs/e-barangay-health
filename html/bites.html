@@ -277,19 +277,19 @@
         <div class="form-grid">
           <div class="form-group">
             <label>PATIENT FIRST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeBiteFirstName" required>
           </div>
           <div class="form-group">
             <label>LAST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeBiteLastName" required>
           </div>
           <div class="form-group">
             <label>AGE</label>
-            <input type="number" placeholder="e.g. 28" required>
+            <input type="number" id="encodeBiteAge" placeholder="e.g. 28" required>
           </div>
           <div class="form-group">
             <label>SEX</label>
-            <select required>
+            <select id="encodeBiteSex" required>
               <option value="">— Select Sex —</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -299,11 +299,11 @@
 
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>ADDRESS</label>
-          <input type="text" placeholder="Blk / Lot, Purok ..." required>
+          <input type="text" id="encodeBiteAddress" placeholder="Blk / Lot, Purok ..." required>
         </div>
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>CONTACT NO.</label>
-          <input type="text" placeholder="09XX-XXX-XXXX">
+          <input type="text" id="encodeBiteContact" placeholder="09XX-XXX-XXXX">
         </div>
 
         <div class="form-group full-width" style="margin-top: 10px;">
@@ -332,11 +332,11 @@
         <div class="form-grid">
           <div class="form-group">
             <label>BITE / EXPOSURE DATE</label>
-            <input type="date" required>
+            <input type="date" id="encodeBiteDate" required>
           </div>
           <div class="form-group">
             <label>TYPE OF ANIMAL</label>
-            <select>
+            <select id="encodeBiteAnimal">
               <option value="">— Select Animal —</option>
               <option value="Dog">Dog</option>
               <option value="Cat">Cat</option>
@@ -345,7 +345,7 @@
           </div>
           <div class="form-group">
             <label>ANIMAL OWNERSHIP</label>
-            <select>
+            <select id="encodeBiteOwnership">
               <option value="">— Select —</option>
               <option value="Owned">Owned</option>
               <option value="Stray">Stray</option>
@@ -353,7 +353,7 @@
           </div>
           <div class="form-group">
             <label>ANIMAL VACCINATED</label>
-            <select>
+            <select id="encodeBiteVaccinated">
               <option value="">— Select —</option>
               <option value="Yes">Yes</option>
               <option value="No">No</option>
@@ -362,7 +362,7 @@
           </div>
           <div class="form-group">
             <label>WHO EXPOSURE CATEGORY</label>
-            <select>
+            <select id="encodeBiteCategory">
               <option value="">— Select Category —</option>
               <option value="Category I">Category I (Nibbling / no broken skin)</option>
               <option value="Category II">Category II (Scratches / abrasion)</option>
@@ -376,7 +376,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label>WOUND CARE</label>
-            <select>
+            <select id="encodeBiteWoundCare">
               <option value="">— Select —</option>
               <option value="None">None</option>
               <option value="Washed with soap and water">Washed with soap and water</option>
@@ -386,7 +386,7 @@
           </div>
           <div class="form-group">
             <label>RABIES IMMUNOGLOBULIN (RIG)</label>
-            <select>
+            <select id="encodeBiteRig">
               <option value="">— Select —</option>
               <option value="Yes">Yes</option>
               <option value="No">No</option>
@@ -396,21 +396,21 @@
 
         <div class="section-divider">PEP SCHEDULE RECEIVED</div>
         <div class="vaccine-list">
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D0 — Day of bite</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D0">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D0 — Day of bite</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D3 — Day 3</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D3">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D3 — Day 3</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D7 — Day 7</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D7">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D7 — Day 7</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D28 — Day 28</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D28">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D28 — Day 28</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
         </div>
 
@@ -440,15 +440,15 @@
         <div class="form-grid">
           <div class="form-group">
             <label>PATIENT FIRST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeReferralFirstName" required>
           </div>
           <div class="form-group">
             <label>LAST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeReferralLastName" required>
           </div>
           <div class="form-group">
             <label>PATIENT TYPE</label>
-            <select>
+            <select id="encodeReferralType">
               <option value="">— Select Type —</option>
               <option value="Child">Child</option>
               <option value="Mother">Mother</option>
@@ -459,13 +459,13 @@
           </div>
           <div class="form-group">
             <label>REFER DATE</label>
-            <input type="date" required>
+            <input type="date" id="encodeReferralDate" required>
           </div>
         </div>
 
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>ADDRESS</label>
-          <input type="text" placeholder="Blk / Lot, Purok ..." required>
+          <input type="text" id="encodeReferralAddress" placeholder="Blk / Lot, Purok ..." required>
         </div>
 
         <div class="form-group full-width" style="margin-top: 10px;">
@@ -499,7 +499,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label>REFERRED TO FACILITY</label>
-            <select>
+            <select id="encodeReferralFacility">
               <option value="">— Select Facility —</option>
               <option value="RHU Matanao">RHU Matanao</option>
               <option value="Municipal Health Office — Matanao (ABTC)">Municipal Health Office — Matanao (ABTC)</option>
@@ -511,7 +511,7 @@
           </div>
           <div class="form-group">
             <label>REFERRAL STATUS</label>
-            <select>
+            <select id="encodeReferralStatus">
               <option value="Pending">Pending</option>
               <option value="Accepted">Accepted</option>
               <option value="Completed">Completed</option>
@@ -522,7 +522,7 @@
 
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>REASON FOR REFERRAL</label>
-          <input type="text" placeholder="e.g. Dog bite — Category III">
+          <input type="text" id="encodeReferralReason" placeholder="e.g. Dog bite — Category III">
         </div>
 
         <div class="modal-footer">
@@ -665,21 +665,21 @@
       <form id="updateBiteForm" class="modal-body">
         <div class="section-divider">PEP DOSES RECEIVED</div>
         <div class="vaccine-list">
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D0 — Day of bite</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D0">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D0 — Day of bite</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D3 — Day 3</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D3">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D3 — Day 3</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D7 — Day 7</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D7">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D7 — Day 7</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>D28 — Day 28</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-dose="D28">
+            <label class="vaccine-label"><input type="checkbox" class="dose-check"> <span>D28 — Day 28</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="dose-date"></div>
           </div>
         </div>
 
@@ -714,6 +714,7 @@
         </div>
 
         <div class="modal-footer">
+          <button type="button" class="btn-danger" id="deleteUpdateBiteBtn"><i class="fa-solid fa-trash"></i> Delete Record</button>
           <button type="button" class="btn-cancel" id="cancelUpdateBiteBtn">Cancel</button>
           <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
         </div>
@@ -739,19 +740,23 @@
         <div class="section-divider">REFERRAL STATUS</div>
         <div class="form-group full-width">
           <label>CURRENT REFERRAL STATUS</label>
-          <select>
+          <select id="updateReferralStatus">
+            <option value="Created">Created</option>
             <option value="Pending">Pending</option>
-            <option value="Accepted">Accepted</option>
+            <option value="Received">Received</option>
+            <option value="Under Follow-up">Under Follow-up</option>
             <option value="Completed">Completed</option>
             <option value="Rejected">Rejected</option>
+            <option value="Cancelled">Cancelled</option>
           </select>
         </div>
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>RESULT / REMARKS</label>
-          <input type="text" placeholder="e.g. Admitted to RHU — stabilized">
+          <input type="text" id="updateReferralRemarks" placeholder="e.g. Admitted to RHU — stabilized">
         </div>
 
         <div class="modal-footer">
+          <button type="button" class="btn-danger" id="deleteUpdateReferralBtn"><i class="fa-solid fa-trash"></i> Delete Record</button>
           <button type="button" class="btn-cancel" id="cancelUpdateReferralBtn">Cancel</button>
           <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
         </div>
@@ -778,10 +783,10 @@
     </div>
   </div>
 
-  <script src="../js/session.js?v=20260912c"></script>
-  <script src="../js/credentials.js?v=20260912c"></script>
   <script src="../js/purok-data.js?v=20260912c"></script>
+  <script src="../js/api-client.js?v=20261125g"></script>
+  <script src="../js/data-store.js?v=20261125g"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="../js/bite-referral.js?v=20260912c"></script>
+  <script src="../js/bite-referral.js?v=20261125g"></script>
 </body>
 </html>

@@ -109,6 +109,30 @@
         </div>
       </section>
 
+      <!-- BLOCK: FOLLOW-UP AND PUROK VISIT MASTERLIST -->
+      <section class="needs-attention" id="followUpSection">
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list-check"></i> Follow-up operations</h3>
+            <span class="entries-count" id="followUpSummaryCount"></span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,minmax(100px,1fr));gap:8px;padding:12px;">
+            <div><strong id="followDueToday">0</strong><br><small>Due today</small></div>
+            <div><strong id="followOverdue">0</strong><br><small>Overdue</small></div>
+            <div><strong id="followUpcoming">0</strong><br><small>Upcoming</small></div>
+            <div><strong id="followPendingReferrals">0</strong><br><small>Pending referrals</small></div>
+            <div><strong id="followCompleted">0</strong><br><small>Completed visits</small></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:end;padding:0 12px 12px;flex-wrap:wrap;">
+            <label>Purok<br><select id="followUpPurok" aria-label="Follow-up Purok"></select></label>
+            <label>Visit date<br><input type="date" id="followUpVisitDate" aria-label="Visit date"></label>
+            <button type="button" id="generateVisitMasterlist" class="btn-save">Generate list</button>
+            <button type="button" id="printVisitMasterlist" class="btn-cancel">Print</button>
+          </div>
+          <div id="followUpMasterlist" style="padding:0 12px 12px;"></div>
+        </div>
+      </section>
+
       <!-- BLOCK 3: THIS MONTH STRIP -->
       <section class="this-month-strip" id="thisMonthStrip" aria-label="This month summary">
         <div class="tm-chip">
@@ -184,9 +208,9 @@
   </div>
 
   <script src="../js/navigation.js?v=20260918b"></script>
-  <script src="../js/session.js?v=20260918b"></script>
-  <script src="../js/credentials.js?v=20260918b"></script>
   <script src="../js/purok-data.js?v=20260918b"></script>
-  <script src="../js/dashboard.js?v=20260918b"></script>
+  <script src="../js/api-client.js?v=20261125h"></script>
+  <script src="../js/data-store.js?v=20261125h"></script>
+  <script src="../js/dashboard.js?v=20261125h"></script>
 </body>
 </html>

@@ -1893,6 +1893,20 @@ button.btn-tbl-edit {
   color: #a16207;
 }
 
+.btn-reset {
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
+}
+
+.btn-reset:hover {
+  background: #ddd6fe;
+}
+
+.btn-reset i {
+  color: #6d28d9;
+}
+
 /* Logout button */
 .btn-logout,
 button.btn-logout {

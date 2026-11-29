@@ -122,8 +122,8 @@
         </div>
 
         <div class="status-summary">
-          <span class="status-count text-red">• Overdue <strong>3</strong></span>
-          <span class="status-count text-yellow">• Due This Month <strong>3</strong></span>
+          <span class="status-count text-red">• Overdue <strong id="childOverdueCount">—</strong></span>
+          <span class="status-count text-yellow">• Due This Month <strong id="childDueCount">—</strong></span>
           <span class="status-count text-green">• Completed <strong>4</strong></span>
         </div>
       </div>
@@ -199,19 +199,19 @@
         <div class="form-grid">
           <div class="form-group">
             <label>CHILD FIRST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeChildFirstName" required>
           </div>
           <div class="form-group">
             <label>LAST NAME</label>
-            <input type="text" required>
+            <input type="text" id="encodeChildLastName" required>
           </div>
           <div class="form-group">
             <label>DATE OF BIRTH</label>
-            <input type="date" required>
+            <input type="date" id="encodeChildDob" required>
           </div>
           <div class="form-group">
             <label>SEX</label>
-            <select required>
+            <select id="encodeChildSex" required>
               <option value="">— Select Sex —</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -221,7 +221,7 @@
 
         <div class="form-group full-width" style="margin-top: 10px;">
           <label>MOTHER / GUARDIAN NAME</label>
-          <input type="text">
+          <input type="text" id="encodeChildGuardian">
         </div>
 
         <div class="form-group full-width" style="margin-top: 10px;">
@@ -250,56 +250,56 @@
         <div class="form-grid">
           <div class="form-group">
             <label>WEIGHT (KG)</label>
-            <input type="number" step="0.1" placeholder="e.g. 6.2">
+            <input type="number" step="0.1" id="encodeChildWeight" placeholder="e.g. 6.2">
           </div>
           <div class="form-group">
             <label>HEIGHT (CM)</label>
-            <input type="number" step="0.1" placeholder="e.g. 62.0">
+            <input type="number" step="0.1" id="encodeChildHeight" placeholder="e.g. 62.0">
           </div>
           <div class="form-group">
             <label>TEMPERATURE (°C)</label>
-            <input type="number" step="0.1" placeholder="e.g. 36.5">
+            <input type="number" step="0.1" id="encodeChildTemp" placeholder="e.g. 36.5">
           </div>
           <div class="form-group">
             <label>RESPIRATORY RATE — RR (BREATHS/MIN)</label>
-            <input type="number" placeholder="e.g. 32">
+            <input type="number" id="encodeChildRr" placeholder="e.g. 32">
           </div>
           <div class="form-group">
             <label>MUAC (CM)</label>
-            <input type="number" step="0.1" placeholder="e.g. 14.2">
+            <input type="number" step="0.1" id="encodeChildMuac" placeholder="e.g. 14.2">
           </div>
         </div>
 
         <div class="section-divider">VACCINE TRACKER</div>
 
         <div class="vaccine-list">
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>BCG (Bacillus Calmette–Guérin)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="BCG">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>BCG (Bacillus Calmette–Guérin)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>OPV (Oral Polio Vaccine)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="OPV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>OPV (Oral Polio Vaccine)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>IPV (Injectable Polio Vaccine)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="IPV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>IPV (Injectable Polio Vaccine)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>PENTA (DTP-HepB-Hib)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="PENTA">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>PENTA (DTP-HepB-Hib)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>PCV (Pneumococcal Conj. Vaccine)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="PCV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>PCV (Pneumococcal Conj. Vaccine)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>MCV1 (Measles-Containing Dose 1)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="MCV1">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>MCV1 (Measles-Containing Dose 1)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>MCV2 (Measles-Containing Dose 2 / MMR)</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="MCV2">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>MCV2 (Measles-Containing Dose 2 / MMR)</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
         </div>
 
@@ -330,55 +330,55 @@
         <div class="form-grid">
           <div class="form-group">
             <label>WEIGHT — WT (KG)</label>
-            <input type="number" step="0.1" value="6.2">
+            <input type="number" step="0.1" id="updateChildWeight" value="6.2">
           </div>
           <div class="form-group">
             <label>HEIGHT — HT (CM)</label>
-            <input type="number" step="0.1" value="62">
+            <input type="number" step="0.1" id="updateChildHeight" value="62">
           </div>
           <div class="form-group">
             <label>TEMPERATURE (°C)</label>
-            <input type="number" step="0.1" value="36.5">
+            <input type="number" step="0.1" id="updateChildTemp" value="36.5">
           </div>
           <div class="form-group">
             <label>RESPIRATORY RATE — RR (BREATHS/MIN)</label>
-            <input type="number" value="32">
+            <input type="number" id="updateChildRr" value="32">
           </div>
           <div class="form-group">
             <label>MUAC SCREENING (CM)</label>
-            <input type="number" step="0.1" value="14.2">
+            <input type="number" step="0.1" id="updateChildMuac" value="14.2">
           </div>
         </div>
 
         <div class="section-divider">SECTION 2 — VACCINES ADMINISTERED TODAY</div>
         <div class="vaccine-list">
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox" checked> <span>BCG</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="BCG">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check" checked> <span>BCG</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox" checked> <span>OPV</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="OPV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check" checked> <span>OPV</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>IPV</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="IPV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>IPV</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox" checked> <span>PENTA</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="PENTA">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check" checked> <span>PENTA</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox" checked> <span>PCV</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="PCV">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check" checked> <span>PCV</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>MCV1</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="MCV1">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>MCV1</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
-          <div class="vaccine-row">
-            <label class="vaccine-label"><input type="checkbox"> <span>MCV2</span></label>
-            <div class="vaccine-date"><span>Date given:</span><input type="date"></div>
+          <div class="vaccine-row" data-vaccine="MCV2">
+            <label class="vaccine-label"><input type="checkbox" class="vaccine-check"> <span>MCV2</span></label>
+            <div class="vaccine-date"><span>Date given:</span><input type="date" class="vaccine-date-input"></div>
           </div>
         </div>
 
@@ -392,6 +392,7 @@
         </div>
 
         <div class="modal-footer">
+          <button type="button" class="btn-danger" id="deleteUpdateChildBtn"><i class="fa-solid fa-trash"></i> Delete Record</button>
           <button type="button" class="btn-cancel" id="cancelUpdateModalBtn">Cancel</button>
           <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
         </div>
@@ -557,9 +558,9 @@
     </div>
   </div>
 
-  <script src="../js/session.js?v=20260912c"></script>
-  <script src="../js/credentials.js?v=20260912c"></script>
   <script src="../js/purok-data.js?v=20260912c"></script>
-  <script src="../js/child.js?v=20260912c"></script>
+  <script src="../js/api-client.js?v=20261125g"></script>
+  <script src="../js/data-store.js?v=20261125g"></script>
+  <script src="../js/child.js?v=20261125g"></script>
 </body>
 </html>

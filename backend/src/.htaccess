@@ -1,0 +1,2 @@
+# Deny all direct web access to backend source, migrations, CLI, logs, storage.
+Require all denied

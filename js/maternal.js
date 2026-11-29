@@ -1,6 +1,27 @@
-document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - page is BHW-only now
-  if (!validateSession('bhw')) {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  // Validate the server session before loading BHW-only maternal records.
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || me.user.role !== 'bhw') {
+      window.location.href = '/e-barangay-health/html/index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = '/e-barangay-health/html/index.html';
     return;
   }
 
@@ -46,9 +67,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Logout functionality
   const logoutBtn = document.querySelector('.btn-logout');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
-        clearSession();
+        try {
+          await clearSession();
+        } catch (err) {
+          /* still navigate away */
+        }
         window.location.href = 'index.html';
       }
     });
@@ -59,7 +84,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const maternalModal = document.getElementById('maternalModal');
   const closeMaternalModalBtn = document.getElementById('closeMaternalModalBtn');
   const cancelMaternalModalBtn = document.getElementById('cancelMaternalModalBtn');
-  const maternalForm = document.getElementById('maternalForm');
+  const maternalForm = document.getElementById('encodeMaternalForm');
+
+  function api() {
+    return window.ApiClient || null;
+  }
+
+  function purokIdFor(key) {
+    if (typeof purokData === 'undefined' || !purokData[key]) return null;
+    return purokData[key].id || null;
+  }
+
+  function numberOrNull(value) {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
 
   if (btnEncodeMaternal && maternalModal) {
     btnEncodeMaternal.addEventListener('click', () => {
@@ -78,10 +118,67 @@ document.addEventListener('DOMContentLoaded', () => {
   if (cancelMaternalModalBtn) cancelMaternalModalBtn.addEventListener('click', closeMaternalModal);
 
   if (maternalForm) {
-    maternalForm.addEventListener('submit', (e) => {
+    maternalForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('Maternal visit record saved successfully!');
-      closeMaternalModal();
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const first = document.getElementById('encodeMotherFirstName');
+      const last = document.getElementById('encodeMotherLastName');
+      const age = document.getElementById('encodeMotherAge');
+      const contact = document.getElementById('encodeMotherContact');
+      const purokSelect = document.getElementById('encodePurokSelect');
+      const purokKey = purokSelect ? purokSelect.value : '';
+      const purokId = purokIdFor(purokKey);
+
+      if (!purokId) {
+        window.alert('Please select a purok before saving.');
+        return;
+      }
+
+      const ageValue = numberOrNull(age ? age.value : '');
+      const birthYear = ageValue !== null ? new Date().getFullYear() - ageValue : null;
+      const tt = document.getElementById('encodeMotherTT');
+      const ttDate = document.getElementById('encodeMotherTTDate');
+      const ironDate = document.getElementById('encodeMotherIronDate');
+      const visitDate = (ttDate && ttDate.value) || (ironDate && ironDate.value) || new Date().toISOString().slice(0, 10);
+
+      const payload = {
+        name: `${(first && first.value) || ''} ${(last && last.value) || ''}`.trim(),
+        purok_id: purokId,
+        birthDate: birthYear !== null ? `${birthYear}-01-01` : null,
+        contact: contact ? contact.value.trim() : '',
+        lastVisitDate: visitDate,
+        weight: numberOrNull(document.getElementById('encodeMotherWeight')?.value),
+        bp: document.getElementById('encodeMotherBP')?.value.trim() || '',
+        pr: numberOrNull(document.getElementById('encodeMotherPR')?.value),
+        temp: numberOrNull(document.getElementById('encodeMotherTemp')?.value),
+        ttDose: tt ? tt.value : '',
+        iron: !!(ironDate && ironDate.value),
+      };
+
+      const submitBtn = maternalForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().post('/maternal-records', payload);
+        await refreshMaternalData();
+        closeMaternalModal();
+        window.alert('Maternal visit record saved successfully!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
     });
   }
 
@@ -215,11 +312,24 @@ document.addEventListener('DOMContentLoaded', () => {
     return records;
   }
 
+  async function refreshMaternalData() {
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+    renderMaternalTable();
+    renderMaternalCoverage();
+    renderMaternalStatusSummary();
+    applyPurokScoping();
+  }
+
   const maternalStatusClass = { 'Completed': 'status-green', 'Due This Month': 'status-yellow', 'Overdue': 'status-red' };
 
   function buildMotherRow(item) {
     const { rec, purok, status } = item;
     const tr = document.createElement('tr');
+    tr._motherRec = rec;
+    tr.dataset.recordId = rec.id;
+    tr.dataset.patientId = rec.patient_id;
 
     const nameCell = document.createElement('td');
     const nameStrong = document.createElement('strong');
@@ -801,20 +911,26 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   
   // Update button handler
+  let currentMaternalRec = null;
   function openMaternalUpdate(row) {
-    // Extract data from table row
+    currentMaternalRec = row ? row._motherRec || null : null;
+    const rec = currentMaternalRec || {};
+
+    // Extract data from table row (fallback for rows without a rec reference)
     const nameElement = row.querySelector('td:first-child strong');
     const codeElement = row.querySelector('td:first-child .text-muted');
-    const name = nameElement?.textContent || '';
-    const code = codeElement?.textContent || '';
-    const purok = row.querySelector('td:nth-child(2)')?.textContent || '';
-    const weight = row.querySelector('td:nth-child(3)')?.textContent || '';
-    const bp = row.querySelector('td:nth-child(4)')?.textContent || '';
-    const pr = row.querySelector('td:nth-child(5)')?.textContent || '';
-    const temp = row.querySelector('td:nth-child(6)')?.textContent || '';
-    const ttDose = row.querySelector('.badge-tt')?.textContent || '';
+    const name = rec.name || nameElement?.textContent || '';
+    const code = rec.code || codeElement?.textContent || '';
+    const purok = rec.purok || row.querySelector('td:nth-child(2)')?.textContent || '';
+    const weight = rec.weight !== undefined && rec.weight !== null ? rec.weight : (row.querySelector('td:nth-child(3)')?.textContent || '');
+    const bp = rec.bp || row.querySelector('td:nth-child(4)')?.textContent || '';
+    const pr = rec.pr !== undefined && rec.pr !== null ? rec.pr : (row.querySelector('td:nth-child(5)')?.textContent || '');
+    const temp = rec.temp !== undefined && rec.temp !== null ? rec.temp : (row.querySelector('td:nth-child(6)')?.textContent || '');
+    const ttDose = rec.ttDose || row.querySelector('.badge-tt')?.textContent || '';
     const ironIcon = row.querySelector('td:nth-child(8) i');
-    const ironSupp = ironIcon && ironIcon.classList.contains('fa-square-check') ? 'Yes' : 'No';
+    const ironSupp = (rec.iron !== undefined)
+      ? (rec.iron ? 'Yes' : 'No')
+      : (ironIcon && ironIcon.classList.contains('fa-square-check') ? 'Yes' : 'No');
     const statusElement = row.querySelector('.status-pill');
     let status = 'Completed';
     if (statusElement) {
@@ -837,7 +953,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Show modal
     updateMaternalModal.style.display = 'flex';
-    console.log(`Opening update modal for: ${name}`);
   }
 
   function bindUpdateButtons() {
@@ -903,26 +1018,67 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   
-  // Handle update form submission
+  // Handle update form submission (persists through the API)
   if (updateMaternalForm) {
-    updateMaternalForm.addEventListener('submit', function(e) {
+    updateMaternalForm.addEventListener('submit', async function(e) {
       e.preventDefault();
-      
-      const name = document.getElementById('updateMaternalName').value;
-      const code = document.getElementById('updateMaternalCode').value;
-      const purok = document.getElementById('updateMaternalPurok').value;
-      const weight = document.getElementById('updateMaternalWeight').value;
-      const bp = document.getElementById('updateMaternalBP').value;
-      const status = document.getElementById('updateMaternalStatus').value;
-      
-      console.log('Updating maternal record:', { name, code, purok, weight, bp, status });
-      
-      alert(`✓ Maternal Record Updated!\n\nPatient: ${name}\nCode: ${code}\nPurok: ${purok}\nWeight: ${weight} kg\nBP: ${bp}\nStatus: ${status}\n\nChanges have been saved successfully.`);
-      
-      // Close modal
-      updateMaternalModal.style.display = 'none';
-      
-      // TODO: Update the actual table row with new data
+
+      if (!currentMaternalRec) {
+        window.alert('Error: No maternal record selected');
+        return;
+      }
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const payload = {
+        weight: numberOrNull(document.getElementById('updateMaternalWeight').value),
+        bp: document.getElementById('updateMaternalBP').value.trim(),
+        pr: numberOrNull(document.getElementById('updateMaternalPR').value),
+        temp: numberOrNull(document.getElementById('updateMaternalTemp').value),
+        ttDose: document.getElementById('updateMaternalTT').value,
+        iron: String(document.getElementById('updateMaternalIron').value).toLowerCase() === 'yes',
+      };
+
+      const submitBtn = updateMaternalForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().put('/maternal-records/' + currentMaternalRec.id, payload);
+        await refreshMaternalData();
+        updateMaternalModal.style.display = 'none';
+        currentMaternalRec = null;
+        window.alert('Maternal record updated successfully!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
+    });
+  }
+
+  const deleteUpdateMaternalBtn = document.getElementById('deleteUpdateMaternalBtn');
+  if (deleteUpdateMaternalBtn) {
+    deleteUpdateMaternalBtn.addEventListener('click', async function() {
+      if (!currentMaternalRec || !api()) return;
+      if (!window.confirm('Delete this maternal record? This action cannot be undone.')) return;
+      try {
+        await api().del('/maternal-records/' + currentMaternalRec.id);
+        await refreshMaternalData();
+        updateMaternalModal.style.display = 'none';
+        currentMaternalRec = null;
+        window.alert('Maternal record deleted successfully.');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      }
     });
   }
 

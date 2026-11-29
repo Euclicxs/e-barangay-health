@@ -1,6 +1,28 @@
-document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - must be admin user
-  if (!validateSession('admin')) {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  // Validate session - must be admin user. Rehydrate once directly so a
+  // slow/failed bootstrap cannot turn a valid server session into a redirect.
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || me.user.role !== 'admin') {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = 'index.html';
     return;
   }
 
@@ -22,41 +44,83 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Load credentials from the temporary storage
-  let bhwUsers = BHW_CREDENTIALS;
+  // BHW accounts are hydrated by data-store.js from the API. The tests load
+  // credentials.js instead, so fall back to that global when it exists.
+  const initialUsers = (typeof BHW_CREDENTIALS !== 'undefined')
+    ? BHW_CREDENTIALS
+    : (window.BHW_CREDENTIALS || []);
+  let bhwUsers = initialUsers;
 
-  let loginHistory = [
-    {
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      userId: 'BHW001',
-      userName: 'Prelin L. Veriño',
-      status: 'success'
-    },
-    {
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      userId: 'BHW002',
-      userName: 'Flora L. Tangoan',
-      status: 'success'
-    },
-    {
-      timestamp: new Date(Date.now() - 14400000).toISOString(),
-      userId: 'BHW003',
-      userName: 'Ana Reyes',
-      status: 'failed'
-    },
-    {
-      timestamp: new Date(Date.now() - 86400000).toISOString(),
-      userId: 'BHW004',
-      userName: 'Carlos Mendoza',
-      status: 'success'
-    },
-    {
-      timestamp: new Date(Date.now() - 172800000).toISOString(),
-      userId: 'BHW001',
-      userName: 'Prelin L. Veriño',
-      status: 'success'
+  function api() {
+    return window.ApiClient || null;
+  }
+
+  function reloadUsersFromStore() {
+    bhwUsers = (typeof BHW_CREDENTIALS !== 'undefined')
+      ? BHW_CREDENTIALS
+      : (window.BHW_CREDENTIALS || []);
+    return bhwUsers;
+  }
+
+  async function refreshAdminData() {
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
     }
-  ];
+    await refreshLoginHistory();
+    reloadUsersFromStore();
+    updateStats();
+    filterUsers();
+  }
+
+  async function refreshAuditTrail() {
+    if (!api()) return;
+    const action = document.getElementById('auditActionFilter')?.value || '';
+    try {
+      const query = action ? '?action=' + encodeURIComponent(action) : '?per_page=200';
+      const result = await api().get('/audit-logs' + query);
+      const rows = Array.isArray(result) ? result : (result.rows || []);
+      const tbody = document.getElementById('auditTrailTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = rows.length ? '' : '<tr><td colspan="6">No audit records match the selected filter.</td></tr>';
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          `<td>${row.created_at || ''}</td>` +
+          `<td>${row.username || 'System'}</td>` +
+          `<td>${row.actor_role || '—'}</td>` +
+          `<td>${row.action || ''}</td>` +
+          `<td>${row.entity_type || ''}</td>` +
+          `<td>${row.record_identifier || (row.entity_id ?? '—')}</td>`;
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      const tbody = document.getElementById('auditTrailTableBody');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="6">Unable to load audit records.</td></tr>';
+    }
+  }
+
+  let loginHistory = [];
+
+  async function refreshLoginHistory() {
+    if (!api()) return;
+    try {
+      const rows = await api().get('/login-attempts?per_page=100');
+      loginHistory = (Array.isArray(rows) ? rows : []).map(function (row) {
+        return {
+          timestamp: row.created_at,
+          userId: row.username_attempted || 'Unknown',
+          userName: row.username_attempted || 'Unknown',
+          status: row.status === 'success' ? 'success' : 'failed'
+        };
+      });
+      const historyTable = document.getElementById('historyTableBody');
+      if (historyTable && typeof renderLoginHistory === 'function') {
+        renderLoginHistory();
+      }
+    } catch (err) {
+      loginHistory = [];
+    }
+  }
 
   // DOM Elements
   const usersTableBody = document.getElementById('usersTableBody');
@@ -194,6 +258,9 @@ document.addEventListener('DOMContentLoaded', () => {
               <i class="fa-solid fa-${user.status === 'active' ? 'ban' : 'check'}"></i> 
               ${user.status === 'active' ? 'Deactivate' : 'Activate'}
             </button>
+            <button class="btn-action btn-reset" onclick="resetUserPassword('${user.id}')">
+              <i class="fa-solid fa-key"></i> Reset Password
+            </button>
             <button class="btn-action btn-delete" onclick="confirmDeleteUser('${user.id}')">
               <i class="fa-solid fa-trash"></i> Delete
             </button>
@@ -311,6 +378,15 @@ document.addEventListener('DOMContentLoaded', () => {
     userModal.style.display = 'flex';
   }
 
+  function purokKeysToIds(keys) {
+    const ids = [];
+    (keys || []).forEach(key => {
+      const purok = (typeof purokData !== 'undefined' && purokData[key]) ? purokData[key] : null;
+      if (purok && purok.id) ids.push(Number(purok.id));
+    });
+    return ids;
+  }
+
   // Open user modal for editing
   window.editUser = function(userId) {
     const user = bhwUsers.find(u => u.id === userId);
@@ -328,7 +404,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (credentialsSection) {
       credentialsSection.style.display = 'block';
       document.getElementById('displayBhwId').textContent = user.id;
-      document.getElementById('displayPassword').textContent = user.password;
+      const passwordEl = document.getElementById('displayPassword');
+      if (passwordEl) passwordEl.textContent = 'Hidden — use Reset Password';
     }
 
     // Check the puroks assigned to this user
@@ -340,25 +417,34 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Toggle user status
-  window.toggleUserStatus = function(userId) {
+  window.toggleUserStatus = async function(userId) {
     const user = bhwUsers.find(u => u.id === userId);
-    if (!user) return;
+    if (!user || !api()) return;
 
-    user.status = user.status === 'active' ? 'inactive' : 'active';
-    
-    const fullName = user.middleInitial 
-      ? `${user.firstName} ${user.middleInitial}. ${user.lastName}`
-      : `${user.firstName} ${user.lastName}`;
-    
-    loginHistory.unshift({
-      timestamp: new Date().toISOString(),
-      userId: user.id,
-      userName: fullName,
-      status: 'success'
-    });
+    const nextStatus = user.status === 'active' ? 'inactive' : 'active';
+    try {
+      await api().put('/users/' + user.db_id + '/status', { status: nextStatus });
+      await refreshAdminData();
+    } catch (err) {
+      window.alert(api().errorMessage(err));
+    }
+  };
 
-    updateStats();
-    filterUsers();
+  // Reset a BHW password to the generated default
+  window.resetUserPassword = async function(userId) {
+    const user = bhwUsers.find(u => u.id === userId);
+    if (!user || !api()) return;
+    const autoPassword = generatePassword(user.firstName, user.lastName);
+    if (!window.confirm(`Reset the password for ${user.firstName} ${user.lastName} to:\n\n${autoPassword}\n\nThey will be asked to change it at next login.`)) {
+      return;
+    }
+    try {
+      await api().post('/users/' + user.db_id + '/reset-password', { password: autoPassword });
+      await refreshAdminData();
+      window.alert(`Password reset successfully.\n\nBHW ID: ${user.id}\nPassword: ${autoPassword}`);
+    } catch (err) {
+      window.alert(api().errorMessage(err));
+    }
   };
 
   // Confirm delete user
@@ -375,18 +461,22 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Delete user
-  function deleteUser() {
-    if (!currentDeleteUserId) return;
-
-    const userIndex = bhwUsers.findIndex(u => u.id === currentDeleteUserId);
-    if (userIndex !== -1) {
-      bhwUsers.splice(userIndex, 1);
+  async function deleteUser() {
+    if (!currentDeleteUserId || !api()) return;
+    const user = bhwUsers.find(u => u.id === currentDeleteUserId);
+    if (!user) {
+      currentDeleteUserId = null;
+      deleteModal.style.display = 'none';
+      return;
     }
-    
-    currentDeleteUserId = null;
-    deleteModal.style.display = 'none';
-    updateStats();
-    filterUsers();
+    try {
+      await api().del('/users/' + user.db_id);
+      currentDeleteUserId = null;
+      deleteModal.style.display = 'none';
+      await refreshAdminData();
+    } catch (err) {
+      window.alert(api().errorMessage(err));
+    }
   }
 
   // Close modals
@@ -400,62 +490,66 @@ document.addEventListener('DOMContentLoaded', () => {
     currentDeleteUserId = null;
   }
 
-  // Form submission
-  userForm.addEventListener('submit', (e) => {
+  // Form submission (persists through the API)
+  userForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-
-    const editUserId = document.getElementById('editUserId').value;
-    const firstName = document.getElementById('userFirstName').value;
-    const lastName = document.getElementById('userLastName').value;
-    const middleInitial = document.getElementById('userMiddleInitial').value;
-    const contact = document.getElementById('userContact').value;
-    const dob = document.getElementById('userDob').value;
-    const assignedPuroks = Array.from(document.querySelectorAll('#assignedPuroksGroup input[name="assignedPurok"]:checked'))
-      .map(cb => cb.value);
-
-    if (editUserId) {
-      const userIndex = bhwUsers.findIndex(u => u.id === editUserId);
-      if (userIndex !== -1) {
-        bhwUsers[userIndex] = {
-          ...bhwUsers[userIndex],
-          firstName,
-          lastName,
-          middleInitial,
-          contact,
-          dob,
-          assignedPuroks
-        };
-      }
-    } else {
-      const newId = generateBHWId();
-      const autoPassword = generatePassword(firstName, lastName);
-      
-      const newUser = {
-        id: newId,
-        firstName,
-        lastName,
-        middleInitial,
-        contact,
-        dob,
-        password: autoPassword,
-        status: 'active',
-        assignedPuroks,
-        lastLogin: null,
-        createdAt: new Date().toISOString()
-      };
-      
-      bhwUsers.push(newUser);
-      
-      const fullName = middleInitial 
-        ? `${firstName} ${middleInitial}. ${lastName}`
-        : `${firstName} ${lastName}`;
-      
-      alert(`New BHW Account Created Successfully!\n\nBHW ID: ${newId}\nPassword: ${autoPassword}\n\nPlease provide these credentials to ${fullName}.`);
+    if (!api()) {
+      window.alert('The API client failed to load. Please refresh the page.');
+      return;
     }
 
-    closeUserModal();
-    updateStats();
-    filterUsers();
+    const editUserId = document.getElementById('editUserId').value;
+    const firstName = document.getElementById('userFirstName').value.trim();
+    const lastName = document.getElementById('userLastName').value.trim();
+    const middleInitial = document.getElementById('userMiddleInitial').value.trim();
+    const contact = document.getElementById('userContact').value.trim();
+    const dob = document.getElementById('userDob').value;
+    const assignedPurokKeys = Array.from(document.querySelectorAll('#assignedPuroksGroup input[name="assignedPurok"]:checked'))
+      .map(cb => cb.value);
+    const assignedPuroks = purokKeysToIds(assignedPurokKeys);
+
+    const payload = {
+      firstName,
+      lastName,
+      middleInitial,
+      contact,
+      dob,
+      assignedPuroks,
+    };
+
+    const submitBtn = userForm.querySelector('button[type="submit"]');
+    const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+    }
+
+    try {
+      if (editUserId) {
+        const existing = bhwUsers.find(u => u.id === editUserId);
+        if (!existing) throw new Error('The selected user could not be found.');
+        await api().put('/users/' + existing.db_id, payload);
+      } else {
+        const created = await api().post('/users', payload);
+        const autoPassword = generatePassword(firstName, lastName);
+        const fullName = middleInitial
+          ? `${firstName} ${middleInitial}. ${lastName}`
+          : `${firstName} ${lastName}`;
+        window.alert(
+          `New BHW Account Created Successfully!\n\nBHW ID: ${created && created.username ? created.username : generateBHWId()}\nPassword: ${autoPassword}\n\nPlease provide these credentials to ${fullName}.`
+        );
+      }
+
+      closeUserModal();
+      await refreshAdminData();
+    } catch (err) {
+      window.alert(api().errorMessage(err));
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalLabel;
+      }
+    }
   });
 
   // Event listeners
@@ -469,6 +563,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (searchUsers) searchUsers.addEventListener('input', filterUsers);
   filterStatus.addEventListener('change', filterUsers);
   historyFilter.addEventListener('change', filterHistory);
+  const auditActionFilter = document.getElementById('auditActionFilter');
+  if (auditActionFilter) auditActionFilter.addEventListener('change', refreshAuditTrail);
 
   window.addEventListener('click', (e) => {
     if (e.target === userModal) closeUserModal();
@@ -476,9 +572,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Logout functionality
-  logoutBtn.addEventListener('click', () => {
+  logoutBtn.addEventListener('click', async () => {
     if (confirm('Are you sure you want to logout?')) {
-      clearSession();
+      try {
+        await clearSession();
+      } catch (err) {
+        /* still navigate away */
+      }
       window.location.href = 'index.html';
     }
   });
@@ -668,8 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td style="font-size: 12px; color: #64748b;">${nextDate}</td>
         <td>
           <div class="actions-cell">
-            <button class="btn-tbl-action"><i class="fa-solid fa-id-card"></i> Print Card</button>
-            <button class="btn-tbl-action btn-tbl-edit"><i class="fa-solid fa-pen"></i> Edit</button>
+            <button type="button" class="btn-tbl-action person-view-action" data-code="${rec.code || ''}"><i class="fa-solid fa-eye"></i> View</button>
           </div>
         </td>
       `;
@@ -819,7 +918,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setSlipText('slipStubFacility', rec.referredTo);
 
     const refId = slipRefId(rec);
-    const payload = `${refId}|${slipVal(rec.code)}|${slipVal(rec.name)}`;
+    const qrToken = slipVal(rec.qr_token || rec.qrToken);
+    const payload = qrToken !== '&mdash;' && qrToken
+      ? `EBH-REF:${qrToken}`
+      : `EBH-REF:${refId}`;
     const qrHost = document.getElementById('slipQrCode');
     const fallback = document.getElementById('slipQrFallback');
     if (fallback) fallback.textContent = `Referral Code: ${refId}`;
@@ -891,7 +993,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function referralStatusPill(status) {
     const s = slipVal(status);
-    const cls = s === 'Accepted' ? 'status-green' : (s === 'Rejected' ? 'status-red' : 'status-yellow');
+    const cls = s === 'Completed' ? 'status-green'
+      : (s === 'Rejected' || s === 'Cancelled' ? 'status-red'
+      : (s === 'Received' || s === 'Under Follow-up' ? 'status-cyan' : 'status-yellow'));
     return `<span class="status-pill ${cls}">• ${s}</span>`;
   }
 
@@ -2305,11 +2409,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // INITIALIZE
   // ============================================================
 
+  reloadUsersFromStore();
   updateAdminProfile();
   updateStats();
   renderAssignedPurokCheckboxes();
   renderUsers();
   renderLoginHistory();
+  refreshLoginHistory();
+  refreshAuditTrail();
   // Default the masterlist to the combined All-Puroks view
   purokTabs.forEach(t => t.classList.remove('active'));
   if (purokMasterFilter) purokMasterFilter.value = 'all';

@@ -1,6 +1,27 @@
-document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - page is BHW-only now
-  if (!validateSession('bhw')) {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  // Validate the server session before loading BHW-only child records.
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || me.user.role !== 'bhw') {
+      window.location.href = '/e-barangay-health/html/index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = '/e-barangay-health/html/index.html';
     return;
   }
 
@@ -26,9 +47,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Logout functionality
   const logoutBtn = document.querySelector('.btn-logout');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
-        clearSession();
+        try {
+          await clearSession();
+        } catch (err) {
+          /* still navigate away */
+        }
         window.location.href = 'index.html';
       }
     });
@@ -75,12 +100,89 @@ document.addEventListener('DOMContentLoaded', () => {
   if (closeModalBtn) closeModalBtn.addEventListener('click', closeEncodeModal);
   if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeEncodeModal);
 
+  function api() {
+    return window.ApiClient || null;
+  }
+
+  function purokIdFor(key) {
+    if (typeof purokData === 'undefined' || !purokData[key]) return null;
+    return purokData[key].id || null;
+  }
+
+  function collectVaccines(form) {
+    const vaccines = [];
+    if (!form) return vaccines;
+    form.querySelectorAll('.vaccine-row').forEach(row => {
+      const code = row.getAttribute('data-vaccine');
+      const check = row.querySelector('.vaccine-check');
+      if (code && check && check.checked) vaccines.push(code);
+    });
+    return vaccines;
+  }
+
+  function numberOrNull(value) {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
   if (encodeVisitForm) {
-    encodeVisitForm.addEventListener('submit', (e) => {
+    encodeVisitForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      alert('New immunization visit record successfully saved!');
-      closeEncodeModal();
-      encodeVisitForm.reset();
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const first = document.getElementById('encodeChildFirstName');
+      const last = document.getElementById('encodeChildLastName');
+      const dob = document.getElementById('encodeChildDob');
+      const sex = document.getElementById('encodeChildSex');
+      const guardian = document.getElementById('encodeChildGuardian');
+      const purokSelect = document.getElementById('encodePurokSelect');
+      const purokKey = purokSelect ? purokSelect.value : '';
+      const purokId = purokIdFor(purokKey);
+
+      if (!purokId) {
+        window.alert('Please select a purok before saving.');
+        return;
+      }
+
+      const payload = {
+        name: `${(first && first.value) || ''} ${(last && last.value) || ''}`.trim(),
+        purok_id: purokId,
+        sex: sex ? sex.value : '',
+        birthDate: dob ? dob.value : '',
+        motherGuardian: guardian ? guardian.value.trim() : '',
+        weight: numberOrNull(document.getElementById('encodeChildWeight')?.value),
+        height: numberOrNull(document.getElementById('encodeChildHeight')?.value),
+        temp: numberOrNull(document.getElementById('encodeChildTemp')?.value),
+        rr: numberOrNull(document.getElementById('encodeChildRr')?.value),
+        muac: numberOrNull(document.getElementById('encodeChildMuac')?.value),
+        vaccines: collectVaccines(encodeVisitForm),
+      };
+
+      const submitBtn = encodeVisitForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().post('/children', payload);
+        await refreshChildData();
+        closeEncodeModal();
+        encodeVisitForm.reset();
+        window.alert('New immunization visit record successfully saved!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
+        }
+      }
     });
   }
 
@@ -103,14 +205,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (closeUpdateModalBtn) closeUpdateModalBtn.addEventListener('click', closeUpdateModal);
   if (cancelUpdateModalBtn) cancelUpdateModalBtn.addEventListener('click', closeUpdateModal);
-
-  if (updateRecordForm) {
-    updateRecordForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      alert('Patient visit record successfully updated!');
-      closeUpdateModal();
-    });
-  }
 
   // 4. VIEW CHILD PATIENT PROFILE MODAL & CHART LOGIC
   const viewModal = document.getElementById('viewModal');
@@ -202,102 +296,112 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ========== DYNAMIC UPDATE FUNCTIONALITY ==========
-  
+
   // Store current patient data being edited
   let currentPatientRow = null;
-  
+  let currentChildRec = null;
+
   // Enhanced update button handler
   document.addEventListener('click', function(e) {
     if (e.target.classList.contains('update-btn') || e.target.closest('.update-btn')) {
       const btn = e.target.classList.contains('update-btn') ? e.target : e.target.closest('.update-btn');
       currentPatientRow = btn.closest('tr');
-      
-      // Get current data from row
-      const cells = currentPatientRow.querySelectorAll('td');
-      const name = cells[0].querySelector('strong')?.textContent || '';
-      const weight = cells[3]?.textContent || '';
-      const height = cells[4]?.textContent || '';
-      const temp = cells[5]?.textContent || '';
-      const rr = cells[6]?.textContent || '';
-      const muac = cells[14]?.textContent || '';
-      
-      // Populate update modal with current data
+      currentChildRec = currentPatientRow ? currentPatientRow._childRec || null : null;
+
+      const rec = currentChildRec || {};
       const modal = document.getElementById('updateModal');
-      if (modal) {
-        // Set patient name in modal title
-        const modalTitle = modal.querySelector('.modal-header p');
-        if (modalTitle) {
-          modalTitle.innerHTML = `<strong>${name}</strong>`;
-        }
-        
-        // Populate form fields
-        const weightInput = modal.querySelector('input[type="number"][value="6.2"]');
-        const heightInput = modal.querySelector('input[type="number"][value="62"]');
-        const tempInput = modal.querySelector('input[type="number"][value="36.5"]');
-        const rrInput = modal.querySelector('input[type="number"][value="32"]');
-        const muacInput = modal.querySelector('input[type="number"][value="14.2"]');
-        
-        if (weightInput) weightInput.value = weight;
-        if (heightInput) heightInput.value = height;
-        if (tempInput) tempInput.value = temp;
-        if (rrInput) rrInput.value = rr.replace(/[^0-9.]/g, '');
-        if (muacInput) muacInput.value = muac.replace(/[^0-9.]/g, '');
-        
-        modal.style.display = 'flex';
+      if (!modal) return;
+
+      const modalTitle = modal.querySelector('.modal-header p');
+      if (modalTitle) {
+        modalTitle.innerHTML = `<strong>${rec.name || ''}</strong>`;
       }
+
+      const setValue = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = value === null || value === undefined ? '' : value;
+      };
+      setValue('updateChildWeight', rec.weight);
+      setValue('updateChildHeight', rec.height);
+      setValue('updateChildTemp', rec.temp);
+      setValue('updateChildRr', rec.rr);
+      setValue('updateChildMuac', rec.muac);
+
+      const given = Array.isArray(rec.vaccines) ? rec.vaccines : [];
+      modal.querySelectorAll('.vaccine-row').forEach(row => {
+        const code = row.getAttribute('data-vaccine');
+        const check = row.querySelector('.vaccine-check');
+        if (check && code) check.checked = given.includes(code);
+      });
+
+      modal.style.display = 'flex';
     }
   });
-  
-  // Handle update form submission
+
+  // Handle update form submission (persists through the API)
   const updateForm = document.getElementById('updateRecordForm');
   if (updateForm) {
-    updateForm.addEventListener('submit', function(e) {
+    updateForm.addEventListener('submit', async function(e) {
       e.preventDefault();
-      
-      if (!currentPatientRow) {
-        alert('Error: No patient selected');
+
+      if (!currentPatientRow || !currentChildRec) {
+        window.alert('Error: No patient selected');
         return;
       }
-      
-      // Get updated values from form
-      const modal = document.getElementById('updateModal');
-      const weightInput = modal.querySelector('input[type="number"][value]');
-      const heightInput = modal.querySelectorAll('input[type="number"]')[1];
-      const tempInput = modal.querySelectorAll('input[type="number"]')[2];
-      const rrInput = modal.querySelectorAll('input[type="number"]')[3];
-      const muacInput = modal.querySelectorAll('input[type="number"]')[4];
-      
-      // Update the row with new values
-      const cells = currentPatientRow.querySelectorAll('td');
-      if (weightInput) cells[3].textContent = weightInput.value;
-      if (heightInput) cells[4].textContent = heightInput.value;
-      if (tempInput) cells[5].textContent = tempInput.value;
-      if (rrInput) cells[6].innerHTML = `<span class="text-cyan font-bold">${rrInput.value}</span>`;
-      if (muacInput) cells[14].innerHTML = `<strong>${muacInput.value}</strong>`;
-      
-      // Get vaccine checkboxes
-      const checkboxes = modal.querySelectorAll('.vaccine-list input[type="checkbox"]');
-      const vaccineColumns = [7, 8, 9, 10, 11, 12, 13]; // BCG, OPV, IPV, PENTA, PCV, MCV1, MCV2
-      
-      checkboxes.forEach((checkbox, index) => {
-        if (vaccineColumns[index]) {
-          const cell = cells[vaccineColumns[index]];
-          if (checkbox.checked) {
-            cell.innerHTML = '<span class="icon-check">&#10003;</span>';
-          } else {
-            cell.innerHTML = '<span class="icon-cross">&#10007;</span>';
-          }
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
+        return;
+      }
+
+      const payload = {
+        weight: numberOrNull(document.getElementById('updateChildWeight')?.value),
+        height: numberOrNull(document.getElementById('updateChildHeight')?.value),
+        temp: numberOrNull(document.getElementById('updateChildTemp')?.value),
+        rr: numberOrNull(document.getElementById('updateChildRr')?.value),
+        muac: numberOrNull(document.getElementById('updateChildMuac')?.value),
+        vaccines: collectVaccines(updateForm),
+      };
+
+      const submitBtn = updateForm.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+      }
+
+      try {
+        await api().put('/children/' + currentChildRec.id, payload);
+        await refreshChildData();
+        closeUpdateModal();
+        currentPatientRow = null;
+        currentChildRec = null;
+        window.alert('Patient record updated successfully!');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalLabel;
         }
-      });
-      
-      // Close modal
-      closeUpdateModal();
-      
-      // Show success message
-      alert('? Patient record updated successfully!');
-      
-      // Reset current patient
-      currentPatientRow = null;
+      }
+    });
+  }
+
+  const deleteUpdateChildBtn = document.getElementById('deleteUpdateChildBtn');
+  if (deleteUpdateChildBtn) {
+    deleteUpdateChildBtn.addEventListener('click', async function() {
+      if (!currentChildRec || !api()) return;
+      if (!window.confirm('Delete this child record? This action cannot be undone.')) return;
+      try {
+        await api().del('/children/' + currentChildRec.id);
+        await refreshChildData();
+        closeUpdateModal();
+        currentPatientRow = null;
+        currentChildRec = null;
+        window.alert('Child record deleted successfully.');
+      } catch (err) {
+        window.alert(api().errorMessage(err));
+      }
     });
   }
   // ========== SEARCH AND FILTER FUNCTIONALITY ==========
@@ -430,6 +534,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return records;
   }
 
+  async function refreshChildData() {
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+    renderChildTable();
+    renderChildCoverage();
+    renderChildStatusSummary();
+    applyPurokScoping();
+  }
+
   function computeAgeLabel(birthDate) {
     const now = new Date();
     const birth = new Date(birthDate);
@@ -450,6 +564,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function buildChildRow(item) {
     const { rec, purok, status } = item;
     const tr = document.createElement('tr');
+    tr._childRec = rec;
+    tr.dataset.recordId = rec.id;
+    tr.dataset.patientId = rec.patient_id;
 
     const nameCell = document.createElement('td');
     const nameStrong = document.createElement('strong');

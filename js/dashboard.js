@@ -1,6 +1,42 @@
-﻿document.addEventListener('DOMContentLoaded', () => {
-  // Validate session - page is BHW-only now
-  if (!validateSession('bhw')) {
+﻿document.addEventListener('DOMContentLoaded', async () => {
+  // Install modal dismissal immediately, before asynchronous session hydration.
+  const closeRecordDetailBtnEarly = document.getElementById('closeRecordDetailBtn');
+  if (closeRecordDetailBtnEarly) {
+    closeRecordDetailBtnEarly.onclick = function () {
+      const modal = document.getElementById('recordDetailModal');
+      if (modal) modal.style.display = 'none';
+      const body = document.getElementById('recordDetailBody');
+      if (body) body.innerHTML = '';
+    };
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    const modal = document.getElementById('recordDetailModal');
+    if (modal && modal.style.display === 'flex') modal.style.display = 'none';
+  });
+
+  // Wait for the API-backed dataset before rendering anything.
+  if (window.AppData && typeof window.AppData.ready === 'function') {
+    try {
+      await window.AppData.ready;
+    } catch (err) {
+      console.error('Unable to load data from the server:', err);
+      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
+      return;
+    }
+  }
+
+  try {
+    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
+    if (!me || !me.user || me.user.role !== 'bhw') {
+      window.location.href = '/e-barangay-health/html/index.html';
+      return;
+    }
+    if (window.AppData && typeof window.AppData.refresh === 'function') {
+      await window.AppData.refresh();
+    }
+  } catch (err) {
+    window.location.href = '/e-barangay-health/html/index.html';
     return;
   }
 
@@ -83,52 +119,6 @@
     return records;
   }
 
-  // ============================================================
-  // SAMPLE FALLBACK DATA (tests / shared data unavailable)
-  // ============================================================
-
-  const sampleData = {
-    totalRecords: [
-      { code: 'POB-C-001', name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Panaghiusa', status: 'Due This Month' },
-      { code: 'POB-C-002', name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Mauswagon', status: 'Completed' },
-      { code: 'POB-C-003', name: 'AMARAH BASTATAS', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Overdue' },
-      { code: 'POB-C-004', name: 'LUKA BENAVENTE', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Overdue' },
-      { code: 'POB-C-005', name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Due This Month' },
-      { code: 'POB-C-006', name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Due This Month' },
-      { code: 'POB-C-007', name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Completed' },
-      { code: 'POB-C-008', name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Completed' },
-      { code: 'POB-C-009', name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Bayanihan', status: 'Completed' },
-      { code: 'POB-C-010', name: 'RAIDEN BRYCE MACAY', age: '2 mos', sex: 'Male', purok: 'Bayanihan', status: 'Completed' }
-    ],
-    overdue: [
-      { code: 'POB-C-003', name: 'AMARAH BASTATAS', type: 'Child', age: '2 mos', sex: 'Female', purok: 'Bayanihan', overdue: '7 days' },
-      { code: 'POB-C-004', name: 'LUKA BENAVENTE', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Bayanihan', overdue: '5 days' },
-      { code: 'POB-C-006', name: 'GINO GULLES', type: 'Child', age: '2 mos', sex: 'Male', purok: 'Bayanihan', overdue: '4 days' },
-      { code: 'POB-M-001', name: 'Cristina Mae Navarro', type: 'Maternal', age: '28 yrs', sex: 'Female', purok: 'San Isidro', overdue: '3 days' },
-      { code: 'POB-M-002', name: 'Analiza Joy Soriano', type: 'Maternal', age: '25 yrs', sex: 'Female', purok: 'Tahimik', overdue: '2 days' }
-    ],
-    dueThisMonth: [
-      { code: 'POB-C-001', name: 'KLINT KERVIN PANERIO', age: '4 mos', sex: 'Male', purok: 'Panaghiusa', dueDate: 'Aug 25, 2026' },
-      { code: 'POB-C-005', name: 'ANNEZA BATAWAN', age: '2 mos', sex: 'Female', purok: 'Bayanihan', dueDate: 'Aug 28, 2026' },
-      { code: 'POB-C-006', name: 'GINO GULLES', age: '2 mos', sex: 'Male', purok: 'Bayanihan', dueDate: 'Aug 30, 2026' }
-    ],
-    completed: [
-      { code: 'POB-C-002', name: 'LIAM JAMES TAMAY', age: '6 mos', sex: 'Male', purok: 'Mauswagon', visitDate: 'Aug 15, 2026' },
-      { code: 'POB-C-007', name: 'ARZHEL WAYNE REPOLIDON', age: '2 mos', sex: 'Male', purok: 'Bayanihan', visitDate: 'Aug 18, 2026' },
-      { code: 'POB-C-008', name: 'SHAYLEE ELOISE DIAMADA', age: '2 mos', sex: 'Female', purok: 'Bayanihan', visitDate: 'Aug 20, 2026' },
-      { code: 'POB-C-009', name: 'ASHIRA ELISE ROBLE', age: '2 mos', sex: 'Female', purok: 'Bayanihan', visitDate: 'Aug 21, 2026' }
-    ],
-    mothers: [
-      { code: 'POB-M-001', name: 'Cristina Mae Navarro', type: 'Mother', purok: 'San Isidro', status: 'Overdue' },
-      { code: 'POB-M-002', name: 'Analiza Joy Soriano', type: 'Mother', purok: 'Tahimik', status: 'Overdue' }
-    ],
-    bites: [
-      { code: 'POB-AB-001', name: 'KEVIN A. MAGNAYON', type: 'AnimalBite', purok: 'San Isidro', pepStatus: 'On-going' }
-    ],
-    referrals: [
-      { code: 'POB-R-001', name: 'Herminia Q. Batnag', type: 'Referral', purok: 'Pag asa', referralStatus: 'Pending' }
-    ]
-  };
 
   // ============================================================
   // USER PROFILE, CLOCK, LOGOUT, NOTIFICATION
@@ -187,9 +177,13 @@
 
   const logoutBtn = document.querySelector('.btn-logout');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
-        clearSession();
+        try {
+          await clearSession();
+        } catch (err) {
+          /* still navigate away */
+        }
         window.location.href = 'index.html';
       }
     });
@@ -199,7 +193,10 @@
   if (notificationBtn) {
     notificationBtn.style.cursor = 'pointer';
     notificationBtn.addEventListener('click', function () {
-      alert('Notifications:\n● 3 children due for immunization\n● 2 maternal checkups overdue\n● System backup completed');
+      const summary = `${document.getElementById('followDueToday')?.textContent || 0} due today\n` +
+        `${document.getElementById('followOverdue')?.textContent || 0} overdue\n` +
+        `${document.getElementById('followPendingReferrals')?.textContent || 0} pending referrals`;
+      alert(summary);
     });
   }
 
@@ -614,59 +611,13 @@
   // ============================================================
 
   function renderFallbackDashboard() {
-    // Build needs-attention items from sample data so tests + offline runs stay meaningful.
-    const items = [];
-    sampleData.overdue.forEach(r => {
-      items.push({
-        rec: { ...r, type: r.type === 'Maternal' ? 'Mother' : r.type },
-        kind: 'overdue',
-        label: r.overdue,
-        pillClass: 'red',
-        pillText: 'Overdue',
-        priority: 0
-      });
-    });
-    sampleData.dueThisMonth.forEach(r => {
-      items.push({
-        rec: { ...r, type: 'Child' },
-        kind: 'duemonth',
-        label: `Due ${r.dueDate}`,
-        pillClass: 'yellow',
-        pillText: 'Due This Month',
-        priority: 4
-      });
-    });
-    sampleData.bites.forEach(r => {
-      items.push({
-        rec: { ...r },
-        kind: 'ongoing',
-        label: 'PEP in progress',
-        pillClass: 'yellow',
-        pillText: r.pepStatus,
-        priority: 3
-      });
-    });
-    sampleData.referrals.forEach(r => {
-      items.push({
-        rec: { ...r },
-        kind: 'refpending',
-        label: 'Referral pending',
-        pillClass: 'yellow',
-        pillText: 'Pending',
-        priority: 2
-      });
-    });
-    items.sort((a, b) => a.priority - b.priority);
-
-    renderNeedsAttention(items);
-
-    setText('tmChildrenCount', sampleData.totalRecords.length);
-    setText('tmMothersCount', sampleData.mothers.length);
-    setText('tmBitesCount', sampleData.bites.length + sampleData.referrals.length);
-
-    setText('tileChildrenCount', sampleData.totalRecords.length);
-    setText('tileMothersCount', sampleData.mothers.length);
-    setText('tileBitesCount', sampleData.bites.length + sampleData.referrals.length);
+    renderNeedsAttention([]);
+    setText('tmChildrenCount', 0);
+    setText('tmMothersCount', 0);
+    setText('tmBitesCount', 0);
+    setText('tileChildrenCount', 0);
+    setText('tileMothersCount', 0);
+    setText('tileBitesCount', 0);
   }
 
   function renderLiveDashboard(records) {
@@ -674,17 +625,127 @@
     renderCounts(records);
   }
 
+  let followUpItems = [];
+
+  function liveQueueItem(item) {
+    const status = item.status === 'Overdue' ? 'Overdue'
+      : (item.status === 'Due Today' ? 'Due This Month' : 'Upcoming');
+    return {
+      rec: {
+        code: item.entity_id ? `${item.category}-${item.entity_id}` : '',
+        name: item.patient,
+        type: item.category === 'Maternal' ? 'Mother'
+          : (item.category === 'Immunization' ? 'Child'
+          : (item.category === 'Animal Bite' ? 'AnimalBite' : item.category)),
+        purok: item.purok,
+        status,
+      },
+      kind: item.category.toLowerCase().replace(/\s+/g, '-'),
+      label: `${item.reason}${item.due_date ? ' - ' + item.due_date : ''}`,
+      pillClass: item.priority === 'High' ? 'red' : (item.status === 'Due Today' ? 'yellow' : 'green'),
+      pillText: item.status,
+      priority: item.priority === 'High' ? 0 : 4,
+    };
+  }
+
+  async function loadFollowUpQueue() {
+    const api = window.ApiClient;
+    if (!api) {
+      renderNeedsAttention([]);
+      setText('followUpSummaryCount', 'No server data');
+      return;
+    }
+    try {
+      const purokSelect = document.getElementById('followUpPurok');
+      if (purokSelect && purokSelect.options.length === 0) {
+        const puroks = await api.get('/puroks');
+        purokSelect.innerHTML = '<option value="">All Puroks</option>' +
+          (puroks || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      }
+      const visitDate = document.getElementById('followUpVisitDate');
+      if (visitDate && !visitDate.value) visitDate.value = new Date().toISOString().slice(0, 10);
+      const params = new URLSearchParams();
+      params.set('date', visitDate ? visitDate.value : new Date().toISOString().slice(0, 10));
+      if (purokSelect && purokSelect.value) params.set('purok_id', purokSelect.value);
+      const result = await api.get('/follow-ups/queue?' + params.toString());
+      followUpItems = result.items || [];
+      renderNeedsAttention(followUpItems.map(liveQueueItem));
+      const summary = result.summary || {};
+      setText('followDueToday', summary.due_today || 0);
+      setText('followOverdue', summary.overdue || 0);
+      setText('followUpcoming', summary.upcoming || 0);
+      setText('followPendingReferrals', summary.pending_referrals || 0);
+      setText('followCompleted', summary.completed || 0);
+      setText('followUpSummaryCount', `${followUpItems.length} item${followUpItems.length === 1 ? '' : 's'}`);
+      if (sharedDataAvailable) renderCounts(getScopedRecords());
+      renderVisitMasterlist();
+    } catch (err) {
+      renderNeedsAttention([]);
+      setText('followUpSummaryCount', 'Unable to load follow-up data');
+      const container = document.getElementById('followUpMasterlist');
+      if (container) container.innerHTML = '<p>No data available. Check server connectivity and try again.</p>';
+    }
+  }
+
+  function renderVisitMasterlist() {
+    const container = document.getElementById('followUpMasterlist');
+    if (!container) return;
+    if (!followUpItems.length) {
+      container.innerHTML = '<p>No data available for the selected Purok and visit date.</p>';
+      return;
+    }
+    container.innerHTML =
+      '<table style="width:100%;border-collapse:collapse"><thead><tr>' +
+      '<th>Patient</th><th>Purok</th><th>Category</th><th>Reason</th><th>Due</th><th>Status</th><th>Priority</th><th>Action</th></tr></thead><tbody>' +
+      followUpItems.map((item, index) =>
+        `<tr><td>${item.patient}</td><td>${item.purok}</td><td>${item.category}</td><td>${item.reason}</td><td>${item.due_date || '—'}</td><td>${item.status}</td><td>${item.priority}</td>` +
+        `<td><button type="button" class="btn-save follow-complete" data-index="${index}">Mark completed</button></td></tr>`
+      ).join('') + '</tbody></table>';
+  }
+
   function init() {
     updateUserProfile();
     setTimeout(updateUserProfile, 100);
 
     renderGreeting();
+    loadFollowUpQueue();
 
-    if (sharedDataAvailable) {
-      renderLiveDashboard(getScopedRecords());
-    } else {
-      renderFallbackDashboard();
-    }
+    const generateBtn = document.getElementById('generateVisitMasterlist');
+    if (generateBtn) generateBtn.addEventListener('click', loadFollowUpQueue);
+    const printBtn = document.getElementById('printVisitMasterlist');
+    if (printBtn) printBtn.addEventListener('click', () => window.print());
+    const purokSelect = document.getElementById('followUpPurok');
+    if (purokSelect) purokSelect.addEventListener('change', loadFollowUpQueue);
+    const visitDate = document.getElementById('followUpVisitDate');
+    if (visitDate) visitDate.addEventListener('change', loadFollowUpQueue);
+    document.addEventListener('click', async function(e) {
+      const button = e.target.closest ? e.target.closest('.follow-complete') : null;
+      if (!button) return;
+      const item = followUpItems[Number(button.dataset.index)];
+      if (!item || !window.ApiClient) return;
+      const action = window.prompt('Action taken:');
+      if (action === null) return;
+      const outcome = window.prompt('Outcome:') || '';
+      const notes = window.prompt('Notes:') || '';
+      try {
+        await window.ApiClient.post('/follow-ups/records', {
+          patient_id: item.patient_id,
+          purok_id: item.purok_id,
+          category: item.category,
+          source_entity_type: item.category.toLowerCase(),
+          source_entity_id: item.entity_id,
+          reason: item.reason,
+          follow_up_date: item.due_date || (visitDate ? visitDate.value : new Date().toISOString().slice(0, 10)),
+          action_taken: action,
+          outcome,
+          notes,
+          status: 'Completed',
+        });
+        await loadFollowUpQueue();
+      } catch (err) {
+        window.alert(window.ApiClient.errorMessage(err));
+      }
+    });
 
     setInterval(updateClock, 1000);
     updateClock();
@@ -695,7 +756,10 @@
   // ============================================================
 
   const closeRecordDetailBtn = document.getElementById('closeRecordDetailBtn');
-  if (closeRecordDetailBtn) closeRecordDetailBtn.addEventListener('click', closeRecordDetail);
+  if (closeRecordDetailBtn) {
+    closeRecordDetailBtn.onclick = closeRecordDetail;
+    closeRecordDetailBtn.addEventListener('click', closeRecordDetail);
+  }
 
   document.addEventListener('click', function (e) {
     const nameEl = e.target.closest ? e.target.closest('[data-code]') : null;
@@ -709,13 +773,6 @@
     const recordMap = sharedDataAvailable ? {} : {};
     if (sharedDataAvailable) {
       getScopedRecords().forEach(r => { if (r.code) recordMap[r.code] = r; });
-    } else {
-      [].concat(
-        sampleData.totalRecords,
-        sampleData.mothers,
-        sampleData.bites,
-        sampleData.referrals
-      ).forEach(r => { if (r.code) recordMap[r.code] = r; });
     }
     renderRecordDetail(code, recordMap);
   }, true);
