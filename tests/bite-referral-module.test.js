@@ -15,7 +15,7 @@ let testsPassed = 0;
 let testsFailed = 0;
 const failures = [];
 
-function buildWindowHarness(assignedPuroks) {
+async function buildWindowHarness(assignedPuroks) {
   const htmlPath = path.join(__dirname, '../html/bites.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
@@ -52,6 +52,14 @@ function buildWindowHarness(assignedPuroks) {
         return true;
       };
       window.getCurrentUserAssignedPuroks = () => (assignedPuroks || null);
+      window.AppData = {
+        ready: Promise.resolve(),
+        refresh: () => Promise.resolve()
+      };
+      window.ApiClient = {
+        get: (url) => Promise.resolve(url === '/auth/me' ? { user: { role: 'bhw' } } : []),
+        errorMessage: (error) => error.message
+      };
     }
   });
 
@@ -68,6 +76,7 @@ function buildWindowHarness(assignedPuroks) {
   // Fire DOMContentLoaded so all module initialization runs
   const event = new window.Event('DOMContentLoaded', { bubbles: true, cancelable: false });
   window.document.dispatchEvent(event);
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   return { dom, document: window.document, window };
 }
@@ -119,10 +128,10 @@ function expect(actual) {
   };
 }
 
-function test(name, fn) {
+async function test(name, fn) {
   try {
     console.log(`\n--- Running: ${name} ---`);
-    fn();
+    await fn();
     testsPassed++;
     console.log(`✓ PASSED: ${name}`);
   } catch (error) {
@@ -133,14 +142,14 @@ function test(name, fn) {
   }
 }
 
-function runTests() {
+async function runTests() {
   console.log('='.repeat(60));
   console.log('ANIMAL BITE & REFERRAL MODULE VERIFICATION');
   console.log('='.repeat(60));
   console.log('Verifies registry/referral tables, status summaries, tabs, modals & purok scoping\n');
 
-  test('Data helpers expose 12 bite + 10 referral records', () => {
-    const { dom, window } = buildWindowHarness(null);
+  await test('Data helpers expose 12 bite + 10 referral records', async () => {
+    const { dom, window } = await buildWindowHarness(null);
     try {
       expect(window.getAnimalBiteRecords().length).toBe(12);
       expect(window.getReferralRecords().length).toBe(10);
@@ -149,8 +158,8 @@ function runTests() {
     }
   });
 
-  test('Bite registry table renders all rows with correct PEP summary counts', () => {
-    const { dom, document } = buildWindowHarness(null);
+  await test('Bite registry table renders all rows with correct PEP summary counts', async () => {
+    const { dom, document } = await buildWindowHarness(null);
     try {
       const rows = document.querySelectorAll('#biteTbody tr');
       expect(rows.length).toBe(10); // default page size (12 total, paginated)
@@ -174,8 +183,8 @@ function runTests() {
     }
   });
 
-  test('Referral log table renders with correct status summary counts', () => {
-    const { dom, document } = buildWindowHarness(null);
+  await test('Referral log table renders with correct status summary counts', async () => {
+    const { dom, document } = await buildWindowHarness(null);
     try {
       const rows = document.querySelectorAll('#referralTbody tr');
       expect(rows.length).toBe(10);
@@ -190,8 +199,8 @@ function runTests() {
     }
   });
 
-  test('Tabs switch between Animal Bite Registry and Referral Log panels', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Tabs switch between Animal Bite Registry and Referral Log panels', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const bitePanel = document.getElementById('bite-panel');
       const referralPanel = document.getElementById('referral-panel');
@@ -212,8 +221,8 @@ function runTests() {
     }
   });
 
-  test('Encode bite modal opens and closes', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Encode bite modal opens and closes', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const modal = document.getElementById('encodeBiteModal');
       expect(modal.style.display).not.toBe('flex');
@@ -230,8 +239,8 @@ function runTests() {
     }
   });
 
-  test('Encode referral modal opens and prefills referring BHW name', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Encode referral modal opens and prefills referring BHW name', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const modal = document.getElementById('encodeReferralModal');
       const btn = document.getElementById('btnEncodeReferral');
@@ -243,8 +252,8 @@ function runTests() {
     }
   });
 
-  test('Animal bite record opens the dedicated official referral slip', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Animal bite record opens the dedicated official referral slip', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const nameEl = document.querySelector('#biteTbody .clickable-name[data-code]');
       expect(nameEl).not.toBeNull();
@@ -263,8 +272,8 @@ function runTests() {
     }
   });
 
-  test('View referral modal opens for a referral record', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('View referral modal opens for a referral record', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const referralTab = document.querySelector('.module-tab[data-tab="referral-panel"]');
       referralTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
@@ -281,8 +290,8 @@ function runTests() {
     }
   });
 
-  test('Update modals open from row action buttons', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Update modals open from row action buttons', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const updateBiteBtn = document.querySelector('#biteTbody .bite-update-btn');
       updateBiteBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
@@ -302,8 +311,8 @@ function runTests() {
     }
   });
 
-  test('Search filters the bite registry by patient name', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Search filters the bite registry by patient name', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const search = document.getElementById('biteSearchInput');
       search.value = 'Bernal';
@@ -317,8 +326,8 @@ function runTests() {
     }
   });
 
-  test('Purok scoping limits bite/referral records to assigned puroks', () => {
-    const { dom, document } = buildWindowHarness(['santoninovillage']);
+  await test('Purok scoping limits bite/referral records to assigned puroks', async () => {
+    const { dom, document } = await buildWindowHarness(['santoninovillage']);
     try {
       expect(document.getElementById('biteTabCount').textContent).toBe('1');
       expect(document.getElementById('referralTabCount').textContent).toBe('1');
@@ -333,8 +342,8 @@ function runTests() {
     }
   });
 
-  test('Category III bite renders the high-risk badge on the slip', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Category III bite renders the high-risk badge on the slip', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const rec = window.getAnimalBiteRecords().find(r => r.category === 'Category III');
       expect(rec).not.toBeNull();
@@ -351,8 +360,8 @@ function runTests() {
     }
   });
 
-  test('Missing optional fields render as an em dash on the slip', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Missing optional fields render as an em dash on the slip', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const nameEl = document.querySelector('#biteTbody .clickable-name[data-code]');
       nameEl.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
@@ -370,8 +379,8 @@ function runTests() {
     }
   });
 
-  test('Print / Save as PDF button triggers window.print without a dialog', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Print / Save as PDF button triggers window.print without a dialog', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       let printed = false;
       Object.defineProperty(window, 'print', {
@@ -394,8 +403,8 @@ function runTests() {
     }
   });
 
-  test('Referral records keep the generic record-detail modal (no slip)', () => {
-    const { dom, document, window } = buildWindowHarness(null);
+  await test('Referral records keep the generic record-detail modal (no slip)', async () => {
+    const { dom, document, window } = await buildWindowHarness(null);
     try {
       const referralTab = document.querySelector('.module-tab[data-tab="referral-panel"]');
       referralTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));

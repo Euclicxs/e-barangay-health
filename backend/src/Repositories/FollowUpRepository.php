@@ -72,7 +72,13 @@ final class FollowUpRepository extends BaseRepository
              FROM bp_records b JOIN patients p ON p.id=b.patient_id JOIN puroks pk ON pk.id=p.purok_id
              LEFT JOIN bhw_puroks bp ON bp.purok_id=p.purok_id LEFT JOIN users u ON u.id=bp.bhw_id
              WHERE p.deleted_at IS NULL AND p.purok_id IN ($in)
-               AND (b.systolic>=140 OR b.diastolic>=90)"
+               AND (b.systolic>=140 OR b.diastolic>=90)
+               AND NOT EXISTS (
+                 SELECT 1 FROM follow_up_records fr
+                 WHERE fr.category='BP' AND fr.source_entity_type='bp'
+                   AND fr.source_entity_id=b.id AND fr.patient_id=b.patient_id
+                   AND fr.status='Completed'
+               )"
         );
         $stmt->execute($allowed);
         foreach($stmt->fetchAll() as $r){
@@ -154,6 +160,17 @@ final class FollowUpRepository extends BaseRepository
             Response::validation(['follow_up'=>'patient, Purok, date, and reason are required']);
         }
         Rbac::assertPurok($user,$purokId);
+        $patientStmt=$this->pdo->prepare(
+            'SELECT purok_id FROM patients WHERE id = ? AND deleted_at IS NULL LIMIT 1'
+        );
+        $patientStmt->execute([$patientId]);
+        $patientPurokId=$patientStmt->fetchColumn();
+        if($patientPurokId===false){
+            Response::validation(['patient_id'=>'The selected patient does not exist.']);
+        }
+        if((int)$patientPurokId!==$purokId){
+            Response::validation(['patient_id'=>'The selected patient does not belong to the selected Purok.']);
+        }
         $category=(string)$this->val($data,['category'],'');
         if(!in_array($category,['Maternal','Immunization','BP','Animal Bite','Referral'],true)){
             Response::validation(['category'=>'Invalid follow-up category']);

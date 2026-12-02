@@ -13,6 +13,7 @@ final class AnalyticsRepository extends BaseRepository
 {
     private function filterContext(array $user, array $q): array
     {
+        [$start, $end] = $this->dateRange($q);
         $allowed = Rbac::allowedPurokIds($user);
         $ids = $allowed;
         if (!empty($q['purok_id'])) {
@@ -21,37 +22,10 @@ final class AnalyticsRepository extends BaseRepository
             $ids = [$requested];
         }
         if ($ids === []) {
-            return ['ids' => [], 'in' => '0', 'params' => [], 'start' => null, 'end' => null];
+            return ['ids' => [], 'in' => '0', 'params' => [], 'start' => $start, 'end' => $end];
         }
         [$in, $params] = $this->inClause($ids);
 
-        $start = null;
-        $end = null;
-        $period = (string) ($q['period'] ?? 'all');
-        $today = date('Y-m-d');
-        if ($period === 'current_month') {
-            $start = date('Y-m-01');
-            $end = date('Y-m-t');
-        } elseif ($period === 'previous_month') {
-            $start = date('Y-m-01', strtotime('first day of previous month'));
-            $end = date('Y-m-t', strtotime('last day of previous month'));
-        } elseif ($period === 'current_quarter') {
-            $month = ((int) date('n') - 1) - ((int) date('n') - 1) % 3 + 1;
-            $start = date('Y-' . str_pad((string) $month, 2, '0', STR_PAD_LEFT) . '-01');
-            $end = date('Y-m-d', strtotime($start . ' +3 months -1 day'));
-        } elseif ($period === 'current_year') {
-            $start = date('Y-01-01');
-            $end = date('Y-12-31');
-        } elseif ($period === 'custom') {
-            $start = $this->nullableDate($q['start_date'] ?? null);
-            $end = $this->nullableDate($q['end_date'] ?? null);
-            if (($start === null) !== ($end === null)) {
-                \Response::validation(['date_range' => 'Both start and end dates are required for a custom range.']);
-            }
-            if ($start !== null && $end !== null && $start > $end) {
-                \Response::validation(['date_range' => 'Start date must not be after end date.']);
-            }
-        }
         return ['ids' => $ids, 'in' => $in, 'params' => $params, 'start' => $start, 'end' => $end];
     }
 
@@ -424,25 +398,48 @@ final class AnalyticsRepository extends BaseRepository
         $params = $ctx['params'];
         $start = $ctx['start'];
         $end = $ctx['end'];
-        $dateParams = $params;
-        $dateSql = '';
-        if ($start !== null && $end !== null) {
-            $dateSql = ' AND ? <= ?';
-        }
 
-        $count = function (string $sql, array $extra = []) use ($params): int {
+        $count = function (string $sql, ?string $dateColumn = null) use ($params, $start, $end): int {
+            $dateParams = [];
+            if ($dateColumn !== null) {
+                [$dateFilter, $dateParams] = $this->dateRangePredicate($dateColumn, $start, $end);
+                if ($dateFilter !== '') {
+                    $sql .= ' AND ' . $dateFilter;
+                }
+            }
             $stmt = $this->pdo->prepare($sql);
-            $stmt->execute(array_merge($params, $extra));
+            $stmt->execute(array_merge($params, $dateParams));
             return (int) $stmt->fetchColumn();
         };
 
-        $patients = $count("SELECT COUNT(*) FROM patients WHERE deleted_at IS NULL AND purok_id IN ($in)");
-        $children = $count("SELECT COUNT(*) FROM children WHERE deleted_at IS NULL AND purok_id IN ($in)");
-        $mothers = $count("SELECT COUNT(*) FROM maternal_records WHERE deleted_at IS NULL AND purok_id IN ($in)");
-        $immunizations = $count("SELECT COUNT(*) FROM immunization_records i JOIN children c ON c.id=i.child_id WHERE c.deleted_at IS NULL AND c.purok_id IN ($in)");
-        $bp = $count("SELECT COUNT(*) FROM bp_records b JOIN patients p ON p.id=b.patient_id WHERE p.deleted_at IS NULL AND p.purok_id IN ($in)");
-        $bites = $count("SELECT COUNT(*) FROM animal_bite_cases WHERE deleted_at IS NULL AND purok_id IN ($in)");
-        $referrals = $count("SELECT COUNT(*) FROM referrals WHERE deleted_at IS NULL AND purok_id IN ($in)");
+        $patients = $count(
+            "SELECT COUNT(*) FROM patients WHERE deleted_at IS NULL AND purok_id IN ($in)",
+            'DATE(created_at)'
+        );
+        $children = $count(
+            "SELECT COUNT(*) FROM children WHERE deleted_at IS NULL AND purok_id IN ($in)",
+            'DATE(created_at)'
+        );
+        $mothers = $count(
+            "SELECT COUNT(*) FROM maternal_records WHERE deleted_at IS NULL AND purok_id IN ($in)",
+            'DATE(created_at)'
+        );
+        $immunizations = $count(
+            "SELECT COUNT(*) FROM immunization_records i JOIN children c ON c.id=i.child_id WHERE c.deleted_at IS NULL AND c.purok_id IN ($in)",
+            'COALESCE(i.administered_date, i.scheduled_date, DATE(i.created_at))'
+        );
+        $bp = $count(
+            "SELECT COUNT(*) FROM bp_records b JOIN patients p ON p.id=b.patient_id WHERE p.deleted_at IS NULL AND p.purok_id IN ($in)",
+            'b.reading_date'
+        );
+        $bites = $count(
+            "SELECT COUNT(*) FROM animal_bite_cases WHERE deleted_at IS NULL AND purok_id IN ($in)",
+            'bite_date'
+        );
+        $referrals = $count(
+            "SELECT COUNT(*) FROM referrals WHERE deleted_at IS NULL AND purok_id IN ($in)",
+            'refer_date'
+        );
         $today = date('Y-m-d');
         $overdueStmt = $this->pdo->prepare("SELECT
             (SELECT COUNT(*) FROM immunization_records i JOIN children c ON c.id=i.child_id
@@ -468,17 +465,32 @@ final class AnalyticsRepository extends BaseRepository
         $ctx = $this->filterContext($user, $q);
         $in = $ctx['in'];
         $params = $ctx['params'];
+        [$patientsDate, $patientsDateParams] = $this->dateRangePredicate('DATE(p.created_at)', $ctx['start'], $ctx['end']);
+        [$childrenDate, $childrenDateParams] = $this->dateRangePredicate('DATE(c.created_at)', $ctx['start'], $ctx['end']);
+        [$maternalDate, $maternalDateParams] = $this->dateRangePredicate('DATE(m.created_at)', $ctx['start'], $ctx['end']);
+        [$bpDate, $bpDateParams] = $this->dateRangePredicate('b.reading_date', $ctx['start'], $ctx['end']);
+        [$bitesDate, $bitesDateParams] = $this->dateRangePredicate('b.bite_date', $ctx['start'], $ctx['end']);
+        [$referralsDate, $referralsDateParams] = $this->dateRangePredicate('r.refer_date', $ctx['start'], $ctx['end']);
+        $withDateFilter = static fn (string $filter): string => $filter === '' ? '' : ' AND ' . $filter;
         $stmt = $this->pdo->prepare(
             "SELECT pk.id, pk.purok_key, pk.name, pk.households,
-              (SELECT COUNT(*) FROM patients p WHERE p.deleted_at IS NULL AND p.purok_id=pk.id) patients,
-              (SELECT COUNT(*) FROM children c WHERE c.deleted_at IS NULL AND c.purok_id=pk.id) children,
-              (SELECT COUNT(*) FROM maternal_records m WHERE m.deleted_at IS NULL AND m.purok_id=pk.id) maternal,
-              (SELECT COUNT(*) FROM bp_records b JOIN patients p ON p.id=b.patient_id WHERE p.deleted_at IS NULL AND p.purok_id=pk.id) bp,
-              (SELECT COUNT(*) FROM animal_bite_cases b WHERE b.deleted_at IS NULL AND b.purok_id=pk.id) bites,
-              (SELECT COUNT(*) FROM referrals r WHERE r.deleted_at IS NULL AND r.purok_id=pk.id) referrals
+              (SELECT COUNT(*) FROM patients p WHERE p.deleted_at IS NULL AND p.purok_id=pk.id{$withDateFilter($patientsDate)}) patients,
+              (SELECT COUNT(*) FROM children c WHERE c.deleted_at IS NULL AND c.purok_id=pk.id{$withDateFilter($childrenDate)}) children,
+              (SELECT COUNT(*) FROM maternal_records m WHERE m.deleted_at IS NULL AND m.purok_id=pk.id{$withDateFilter($maternalDate)}) maternal,
+              (SELECT COUNT(*) FROM bp_records b JOIN patients p ON p.id=b.patient_id WHERE p.deleted_at IS NULL AND p.purok_id=pk.id{$withDateFilter($bpDate)}) bp,
+              (SELECT COUNT(*) FROM animal_bite_cases b WHERE b.deleted_at IS NULL AND b.purok_id=pk.id{$withDateFilter($bitesDate)}) bites,
+              (SELECT COUNT(*) FROM referrals r WHERE r.deleted_at IS NULL AND r.purok_id=pk.id{$withDateFilter($referralsDate)}) referrals
             FROM puroks pk WHERE pk.id IN ($in) ORDER BY pk.name"
         );
-        $stmt->execute($params);
+        $stmt->execute(array_merge(
+            $patientsDateParams,
+            $childrenDateParams,
+            $maternalDateParams,
+            $bpDateParams,
+            $bitesDateParams,
+            $referralsDateParams,
+            $params
+        ));
         $rows = $stmt->fetchAll();
         foreach ($rows as &$row) {
             $pid = (int) $row['id'];
@@ -504,15 +516,21 @@ final class AnalyticsRepository extends BaseRepository
         $in = $ctx['in'];
         $params = $ctx['params'];
         $today = date('Y-m-d');
+        [$statusDateFilter, $statusDateParams] = $this->dateRangePredicate(
+            'COALESCE(i.administered_date, i.scheduled_date, DATE(i.created_at))',
+            $ctx['start'],
+            $ctx['end']
+        );
         $statusSql = "SELECT
             SUM(CASE WHEN i.status='administered' OR i.administered_date IS NOT NULL THEN 1 ELSE 0 END) completed,
             SUM(CASE WHEN i.status='scheduled' AND i.scheduled_date IS NOT NULL AND i.scheduled_date='$today' THEN 1 ELSE 0 END) due,
             SUM(CASE WHEN i.status='scheduled' AND i.scheduled_date IS NOT NULL AND i.scheduled_date<'$today' THEN 1 ELSE 0 END) overdue,
             SUM(CASE WHEN i.status='scheduled' AND i.scheduled_date IS NOT NULL AND i.scheduled_date>'$today' THEN 1 ELSE 0 END) scheduled
           FROM immunization_records i JOIN children c ON c.id=i.child_id
-          WHERE c.deleted_at IS NULL AND c.purok_id IN ($in)";
+          WHERE c.deleted_at IS NULL AND c.purok_id IN ($in)"
+            . ($statusDateFilter === '' ? '' : ' AND ' . $statusDateFilter);
         $s = $this->pdo->prepare($statusSql);
-        $s->execute($params);
+        $s->execute(array_merge($params, $statusDateParams));
         $status = $s->fetch();
 
         $activitySql = "SELECT DATE_FORMAT(i.administered_date,'%Y-%m') month, COUNT(*) count
@@ -531,11 +549,17 @@ final class AnalyticsRepository extends BaseRepository
         $coverageSql = "SELECT pk.name,
           COUNT(DISTINCT c.id) eligible,
           COUNT(DISTINCT CASE WHEN i.status='administered' OR i.administered_date IS NOT NULL THEN c.id END) completed
-          FROM puroks pk LEFT JOIN children c ON c.purok_id=pk.id AND c.deleted_at IS NULL
+          FROM puroks pk LEFT JOIN children c ON c.purok_id=pk.id AND c.deleted_at IS NULL"
+            . ($ctx['start'] !== null && $ctx['end'] !== null
+                ? ' AND DATE(c.created_at) BETWEEN ? AND ?'
+                : '')
+            . "
           LEFT JOIN immunization_records i ON i.child_id=c.id
           WHERE pk.id IN ($in) GROUP BY pk.id, pk.name ORDER BY pk.name";
         $c = $this->pdo->prepare($coverageSql);
-        $c->execute($params);
+        $c->execute(array_merge($ctx['start'] !== null && $ctx['end'] !== null
+            ? [$ctx['start'], $ctx['end']]
+            : [], $params));
         $coverage = [];
         foreach ($c->fetchAll() as $row) {
             $eligible = (int) $row['eligible'];
@@ -548,9 +572,11 @@ final class AnalyticsRepository extends BaseRepository
             'activity' => $a->fetchAll(),
             'coverage' => $coverage,
             'definition' => [
-                'coverage_numerator' => 'Distinct eligible children with at least one administered immunization record',
-                'coverage_denominator' => 'Distinct children in the selected Purok scope',
-                'formula' => 'completed children / eligible children * 100',
+                'metric' => 'Share of children registered in the selected scope with at least one administered immunization record',
+                'numerator' => 'Distinct registered children with one or more administered immunization records',
+                'denominator' => 'Distinct child records in the selected Purok and date scope',
+                'formula' => 'children with at least one administered record / registered children * 100',
+                'limitation' => 'This is not completion of the age-appropriate vaccine schedule.',
             ],
         ];
     }
@@ -561,14 +587,20 @@ final class AnalyticsRepository extends BaseRepository
         $in = $ctx['in'];
         $params = $ctx['params'];
         $today = date('Y-m-d');
+        [$statusDateFilter, $statusDateParams] = $this->dateRangePredicate(
+            'DATE(m.created_at)',
+            $ctx['start'],
+            $ctx['end']
+        );
         $statusStmt = $this->pdo->prepare(
             "SELECT SUM(CASE WHEN m.status IN ('completed','Completed','Complete') THEN 1 ELSE 0 END) completed,
                     SUM(CASE WHEN m.status NOT IN ('completed','Completed','Complete') AND m.next_visit_date='$today' THEN 1 ELSE 0 END) due,
                     SUM(CASE WHEN m.status NOT IN ('completed','Completed','Complete') AND m.next_visit_date<'$today' THEN 1 ELSE 0 END) overdue,
                     SUM(CASE WHEN m.status NOT IN ('completed','Completed','Complete') AND (m.next_visit_date IS NULL OR m.next_visit_date>'$today') THEN 1 ELSE 0 END) scheduled
              FROM maternal_records m WHERE m.deleted_at IS NULL AND m.purok_id IN ($in)"
+                . ($statusDateFilter === '' ? '' : ' AND ' . $statusDateFilter)
         );
-        $statusStmt->execute($params);
+        $statusStmt->execute(array_merge($params, $statusDateParams));
         $visitsSql = "SELECT DATE_FORMAT(pv.visit_date,'%Y-%m') month, COUNT(*) count
                       FROM prenatal_visits pv JOIN maternal_records m ON m.id=pv.maternal_record_id
                       WHERE m.deleted_at IS NULL AND m.purok_id IN ($in)";
@@ -585,11 +617,17 @@ final class AnalyticsRepository extends BaseRepository
             "SELECT pk.name,
              COUNT(DISTINCT m.id) maternal_records,
              COUNT(DISTINCT pv.maternal_record_id) monitored_records
-             FROM puroks pk LEFT JOIN maternal_records m ON m.purok_id=pk.id AND m.deleted_at IS NULL
+             FROM puroks pk LEFT JOIN maternal_records m ON m.purok_id=pk.id AND m.deleted_at IS NULL"
+                . ($ctx['start'] !== null && $ctx['end'] !== null
+                    ? ' AND DATE(m.created_at) BETWEEN ? AND ?'
+                    : '')
+                . "
              LEFT JOIN prenatal_visits pv ON pv.maternal_record_id=m.id
              WHERE pk.id IN ($in) GROUP BY pk.id,pk.name ORDER BY pk.name"
         );
-        $coverageStmt->execute($params);
+        $coverageStmt->execute(array_merge($ctx['start'] !== null && $ctx['end'] !== null
+            ? [$ctx['start'], $ctx['end']]
+            : [], $params));
         $coverage = [];
         foreach ($coverageStmt->fetchAll() as $row) {
             $total = (int) $row['maternal_records'];
@@ -617,20 +655,32 @@ final class AnalyticsRepository extends BaseRepository
         $monthlySql .= ' GROUP BY DATE_FORMAT(b.reading_date,"%Y-%m") ORDER BY month';
         $m = $this->pdo->prepare($monthlySql);
         $m->execute($monthlyParams);
+        $purokDateFilter = '';
+        $purokDateParams = [];
+        if ($ctx['start'] !== null && $ctx['end'] !== null) {
+            $purokDateFilter = ' AND b.reading_date BETWEEN ? AND ?';
+            $purokDateParams = [$ctx['start'], $ctx['end']];
+        }
         $p = $this->pdo->prepare(
             "SELECT pk.name, COUNT(b.id) count FROM puroks pk
              LEFT JOIN patients p ON p.purok_id=pk.id AND p.deleted_at IS NULL
-             LEFT JOIN bp_records b ON b.patient_id=p.id
+             LEFT JOIN bp_records b ON b.patient_id=p.id$purokDateFilter
              WHERE pk.id IN ($in) GROUP BY pk.id,pk.name ORDER BY pk.name"
         );
-        $p->execute($params);
+        $p->execute(array_merge($purokDateParams, $params));
+        $attentionDateFilter = '';
+        $attentionDateParams = [];
+        if ($ctx['start'] !== null && $ctx['end'] !== null) {
+            $attentionDateFilter = ' AND b.reading_date BETWEEN ? AND ?';
+            $attentionDateParams = [$ctx['start'], $ctx['end']];
+        }
         $attention = $this->pdo->prepare(
             "SELECT SUM(CASE WHEN b.systolic>=140 OR b.diastolic>=90 THEN 1 ELSE 0 END) attention,
                     COUNT(*) total
              FROM bp_records b JOIN patients p ON p.id=b.patient_id
-             WHERE p.deleted_at IS NULL AND p.purok_id IN ($in)"
+             WHERE p.deleted_at IS NULL AND p.purok_id IN ($in)$attentionDateFilter"
         );
-        $attention->execute($params);
+        $attention->execute(array_merge($params, $attentionDateParams));
         return ['monthly' => $m->fetchAll(), 'by_purok' => $p->fetchAll(),
             'attention' => array_map('intval', $attention->fetch())];
     }
@@ -651,26 +701,44 @@ final class AnalyticsRepository extends BaseRepository
         $casesSql .= ' GROUP BY DATE_FORMAT(bite_date,"%Y-%m") ORDER BY month';
         $monthly = $this->pdo->prepare($casesSql);
         $monthly->execute($caseParams);
+        $purokDateFilter = '';
+        $purokDateParams = [];
+        if ($ctx['start'] !== null && $ctx['end'] !== null) {
+            $purokDateFilter = ' AND b.bite_date BETWEEN ? AND ?';
+            $purokDateParams = [$ctx['start'], $ctx['end']];
+        }
         $purok = $this->pdo->prepare(
             "SELECT pk.name, COUNT(b.id) count FROM puroks pk
-             LEFT JOIN animal_bite_cases b ON b.purok_id=pk.id AND b.deleted_at IS NULL
+             LEFT JOIN animal_bite_cases b ON b.purok_id=pk.id AND b.deleted_at IS NULL$purokDateFilter
              WHERE pk.id IN ($in) GROUP BY pk.id,pk.name ORDER BY pk.name"
         );
-        $purok->execute($params);
+        $purok->execute(array_merge($purokDateParams, $params));
+        $referralDateFilter = '';
+        $referralDateParams = [];
+        if ($ctx['start'] !== null && $ctx['end'] !== null) {
+            $referralDateFilter = ' AND refer_date BETWEEN ? AND ?';
+            $referralDateParams = [$ctx['start'], $ctx['end']];
+        }
         $referral = $this->pdo->prepare(
             "SELECT referral_status status, COUNT(*) count FROM referrals
-             WHERE deleted_at IS NULL AND purok_id IN ($in) GROUP BY referral_status"
+             WHERE deleted_at IS NULL AND purok_id IN ($in)$referralDateFilter GROUP BY referral_status"
         );
-        $referral->execute($params);
+        $referral->execute(array_merge($params, $referralDateParams));
         $today = date('Y-m-d');
+        $pepDateFilter = '';
+        $pepDateParams = [];
+        if ($ctx['start'] !== null && $ctx['end'] !== null) {
+            $pepDateFilter = ' AND bite_date BETWEEN ? AND ?';
+            $pepDateParams = [$ctx['start'], $ctx['end']];
+        }
         $pep = $this->pdo->prepare(
             "SELECT SUM(CASE WHEN case_status='Complete' THEN 1 ELSE 0 END) completed,
                     SUM(CASE WHEN case_status<> 'Complete' AND next_pep_date='$today' THEN 1 ELSE 0 END) due,
                     SUM(CASE WHEN case_status<> 'Complete' AND next_pep_date<'$today' THEN 1 ELSE 0 END) overdue,
                     SUM(CASE WHEN case_status<> 'Complete' AND (next_pep_date IS NULL OR next_pep_date>'$today') THEN 1 ELSE 0 END) pending
-             FROM animal_bite_cases WHERE deleted_at IS NULL AND purok_id IN ($in)"
+             FROM animal_bite_cases WHERE deleted_at IS NULL AND purok_id IN ($in)$pepDateFilter"
         );
-        $pep->execute($params);
+        $pep->execute(array_merge($params, $pepDateParams));
         return ['monthly' => $monthly->fetchAll(), 'by_purok' => $purok->fetchAll(),
             'referral_status' => $referral->fetchAll(), 'pep_status' => array_map('intval', $pep->fetch())];
     }
@@ -685,16 +753,16 @@ final class AnalyticsRepository extends BaseRepository
         $sql = "SELECT u.id,u.username,u.first_name,u.middle_initial,u.last_name,
           COUNT(DISTINCT bp.purok_id) assigned_puroks,
           (SELECT COUNT(*) FROM children c JOIN bhw_puroks ab ON ab.purok_id=c.purok_id
-           WHERE ab.bhw_id=u.id AND c.deleted_at IS NULL AND c.next_visit_date<'$today') overdue_children,
+           WHERE ab.bhw_id=u.id AND ab.purok_id IN ($in) AND c.deleted_at IS NULL AND c.next_visit_date<'$today') overdue_children,
           (SELECT COUNT(*) FROM maternal_records m JOIN bhw_puroks ab ON ab.purok_id=m.purok_id
-           WHERE ab.bhw_id=u.id AND m.deleted_at IS NULL AND m.next_visit_date<'$today') overdue_maternal,
+           WHERE ab.bhw_id=u.id AND ab.purok_id IN ($in) AND m.deleted_at IS NULL AND m.next_visit_date<'$today') overdue_maternal,
           (SELECT COUNT(*) FROM referrals r JOIN bhw_puroks ab ON ab.purok_id=r.purok_id
-           WHERE ab.bhw_id=u.id AND r.deleted_at IS NULL AND r.referral_status='Pending') pending_referrals
+           WHERE ab.bhw_id=u.id AND ab.purok_id IN ($in) AND r.deleted_at IS NULL AND r.referral_status IN ('Created','Pending')) pending_referrals
           FROM users u JOIN bhw_puroks bp ON bp.bhw_id=u.id
           WHERE u.deleted_at IS NULL AND u.status='active' AND u.role='bhw' AND bp.purok_id IN ($in)
           GROUP BY u.id,u.username,u.first_name,u.middle_initial,u.last_name ORDER BY u.last_name,u.first_name";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($ids);
+        $stmt->execute(array_merge($ids, $ids, $ids, $ids));
         $rows = [];
         foreach ($stmt->fetchAll() as $row) {
             $overdue = (int) $row['overdue_children'] + (int) $row['overdue_maternal'];
@@ -732,7 +800,9 @@ final class AnalyticsRepository extends BaseRepository
         }
         $pendingReferrals = 0;
         foreach ($bite['referral_status'] as $row) {
-            if (strtolower((string) $row['status']) === 'pending') $pendingReferrals += (int) $row['count'];
+            if (in_array(strtolower((string) $row['status']), ['created', 'pending'], true)) {
+                $pendingReferrals += (int) $row['count'];
+            }
         }
         if ($pendingReferrals >= 1) {
             $recommendations[] = ['condition' => 'One or more referrals remain pending',

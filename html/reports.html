@@ -113,12 +113,12 @@
 
       <section class="charts-two-col" id="analyticsExtraCharts">
         <div class="chart-card"><div class="chart-header"><div><h3>Prenatal Visits Over Time</h3><p>Number of visits by month</p></div></div><div class="chart-container"><canvas id="maternalTrendChart"></canvas></div></div>
-        <div class="chart-card"><div class="chart-header"><div><h3>Maternal Monitoring Status</h3><p>Scheduled, due, overdue, and completed</p></div></div><div class="chart-container"><canvas id="maternalStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Maternal Monitoring Status</h3><p>Current status of records in the selected date range</p></div></div><div class="chart-container"><canvas id="maternalStatusChart"></canvas></div></div>
         <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring Records by Month</h3><p>Monitoring activity trend</p></div></div><div class="chart-container"><canvas id="bpTrendChart"></canvas></div></div>
         <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring by Purok</h3><p>Reading count</p></div></div><div class="chart-container"><canvas id="bpPurokChart"></canvas></div></div>
         <div class="chart-card"><div class="chart-header"><div><h3>Animal Bite Cases Over Time</h3><p>Cases by month</p></div></div><div class="chart-container"><canvas id="biteTrendChart"></canvas></div></div>
-        <div class="chart-card"><div class="chart-header"><div><h3>Referral Status Distribution</h3><p>Pending, accepted, completed, rejected</p></div></div><div class="chart-container"><canvas id="referralStatusChart"></canvas></div></div>
-        <div class="chart-card"><div class="chart-header"><div><h3>BHW Workload</h3><p>Overdue follow-ups plus pending referrals</p></div></div><div class="chart-container"><canvas id="bhwWorkloadChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Referral Status Distribution</h3><p>Current status of referrals in the selected date range</p></div></div><div class="chart-container"><canvas id="referralStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BHW Workload</h3><p>Current snapshot: overdue follow-ups plus pending referrals</p></div></div><div class="chart-container"><canvas id="bhwWorkloadChart"></canvas></div></div>
         <div class="chart-card"><div class="chart-header"><div><h3>Action-Oriented Recommendations</h3><p>Rule-based operational attention</p></div></div><div id="prescriptiveList" class="report-stats-list"></div></div>
       </section>
 
@@ -188,17 +188,17 @@
           </div>
         </div>
 
-        <!-- 2. Vaccination Coverage Report -->
+        <!-- 2. Children with an Immunization Record -->
         <div class="report-card">
           <div class="report-card-header">
             <div class="report-icon icon-green"><i class="fa-solid fa-syringe"></i></div>
             <div>
-              <h3>Vaccination Coverage Report</h3>
-              <p>Child Immunization completion rates per vaccine type</p>
+              <h3>Children with an Immunization Record</h3>
+              <p>Registered children with at least one administered vaccine record; not full schedule coverage</p>
             </div>
           </div>
           <div class="report-stats-list monospace-stats" id="vaccinationCoverageStats">
-            <p>Loading vaccination coverage...</p>
+            <p>Loading immunization records...</p>
           </div>
           <div class="report-actions">
             <button class="btn-report-action btn-green-fill"><i class="fa-solid fa-print"></i> Print Report</button>
@@ -261,22 +261,20 @@
 
       <!-- BOTTOM ROW: CHARTS -->
       <section class="charts-two-col">
-        <!-- BAR CHART: Vaccination Rate per Purok -->
+        <!-- BAR CHART: Patients by Purok -->
         <div class="chart-card">
           <div class="chart-header">
             <div>
-              <h3>Vaccination Rate per Purok</h3>
-              <p>% of children with completed primary series</p>
+              <h3>Registered Patients by Purok</h3>
+              <p>Patient records in the selected date range</p>
             </div>
-            <button class="btn-chart-export"><i class="fa-solid fa-file-export"></i> Export</button>
+            <button class="btn-chart-export"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
           </div>
           <div class="chart-container">
             <canvas id="purokBarChart"></canvas>
           </div>
           <div class="chart-legend">
-            <span><span class="legend-box bg-green"></span> =80% Complete</span>
-            <span><span class="legend-box bg-yellow"></span> 50?79%</span>
-            <span><span class="legend-box bg-red"></span> &lt;50% Concern</span>
+            <span>Counts follow the selected date and Purok filters.</span>
           </div>
         </div>
 
@@ -284,8 +282,8 @@
         <div class="chart-card">
           <div class="chart-header">
             <div>
-              <h3>Vaccine Distribution</h3>
-              <p>Doses administered this month</p>
+              <h3>Immunization Status Snapshot</h3>
+              <p>Current status of records in the selected date range</p>
             </div>
           </div>
           <div class="donut-container">

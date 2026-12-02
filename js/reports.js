@@ -99,8 +99,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ========== DATA LAYER (scoped to the logged-in BHW's assigned puroks) ==========
   const VACCINE_ORDER = ['BCG', 'OPV', 'IPV', 'PENTA', 'PCV', 'MCV1', 'MCV2'];
-  const VACCINE_DONUT_COLORS = ['#06b6d4', '#22c55e', '#eab308', '#ef4444', '#3b82f6', '#ec4899', '#f97316'];
-  const VACCINE_LEGEND_CLASSES = ['bg-cyan', 'bg-green', 'bg-yellow', 'bg-red', 'bg-blue', 'bg-pink', 'bg-orange'];
 
   function getAssignedPurokKeys() {
     if (typeof getCurrentUserAssignedPuroks === 'function') {
@@ -199,8 +197,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     vaccineCoverage[v] = totalChildren ? Math.round((vaccineCounts[v] / totalChildren) * 100) : 0;
   });
 
-  const totalDoses = VACCINE_ORDER.reduce((sum, v) => sum + vaccineCounts[v], 0);
-
   // Maternal care coverage (TT ladder, iron supplementation, high-BP monitoring)
   function parseBpForReports(bp) {
     const parts = String(bp || '').split('/');
@@ -227,35 +223,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   const activeBhwCount = activeBhwIds.size > 0 ? activeBhwIds.size : (allRecords.length ? 1 : 0);
-
-  // Vaccination rate per purok (% of children with the full primary series)
-  const purokRateMap = {};
-  scopeKeys.forEach(key => {
-    const ch = allRecords.filter(item => item.purokKey === key && item.rec.type === 'Child');
-    if (!ch.length) {
-      purokRateMap[key] = 0;
-      return;
-    }
-    const fully = ch.filter(item => (item.rec.vaccines || []).length >= VACCINE_ORDER.length).length;
-    purokRateMap[key] = Math.round((fully / ch.length) * 100);
-  });
-
-  const purokChartData = {
-    labels: scopeKeys.map(getPurokKeyName),
-    values: scopeKeys.map(key => purokRateMap[key]),
-    colors: scopeKeys.map(key => {
-      const rate = purokRateMap[key];
-      if (rate >= 80) return '#22c55e';
-      if (rate >= 50) return '#eab308';
-      if (rate > 0) return '#ef4444';
-      return '#334155';
-    })
-  };
-
-  const vaccineChartData = {
-    labels: VACCINE_ORDER,
-    values: VACCINE_ORDER.map(v => vaccineCounts[v])
-  };
 
   // Coverage % for BHW log
   const coveragePct = allRecords.length ? Math.round((completedTotal / allRecords.length) * 100) : 0;
@@ -330,85 +297,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
       console.log(`Animal bite report: bites=${totalBites}, referrals=${totalReferrals}`);
     }
-  }
-
-  // ========== CHARTS ==========
-  const barReady = typeof Chart !== 'undefined' && document.getElementById('purokBarChart');
-  const donutReady = typeof Chart !== 'undefined' && document.getElementById('vaccineDonutChart');
-
-  if (barReady) {
-    const ctxBar = document.getElementById('purokBarChart').getContext('2d');
-    new Chart(ctxBar, {
-      type: 'bar',
-      data: {
-        labels: purokChartData.labels,
-        datasets: [{
-          data: purokChartData.values,
-          backgroundColor: purokChartData.colors,
-          borderRadius: 4,
-          barThickness: 28
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false }
-        },
-        scales: {
-          y: {
-            min: 0,
-            max: 100,
-            ticks: {
-              stepSize: 25,
-              callback: value => value + '%',
-              color: '#64748b',
-              font: { size: 10 }
-            },
-            grid: { color: '#1e293b' }
-          },
-          x: {
-            ticks: {
-              color: '#94a3b8',
-              font: { size: 10 }
-            },
-            grid: { display: false }
-          }
-        }
-      }
-    });
-  }
-
-  if (donutReady) {
-    const ctxDonut = document.getElementById('vaccineDonutChart').getContext('2d');
-    new Chart(ctxDonut, {
-      type: 'doughnut',
-      data: {
-        labels: vaccineChartData.labels,
-        datasets: [{
-          data: vaccineChartData.values,
-          backgroundColor: VACCINE_DONUT_COLORS,
-          borderWidth: 0,
-          hoverOffset: 4
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '70%',
-        plugins: {
-          legend: { display: false }
-        }
-      }
-    });
-  }
-
-  // Refresh the donut legend numbers from computed distribution
-  const donutLegendEl = document.querySelector('.donut-legend');
-  if (donutLegendEl) {
-    donutLegendEl.innerHTML = VACCINE_ORDER.map((v, idx) => {
-      return `<span><span class="legend-box ${VACCINE_LEGEND_CLASSES[idx]}"></span> ${v} <strong>${vaccineCounts[v]}</strong></span>`;
-    }).join('');
   }
 
   // ========== REPORTS & EXPORTS BUTTONS ==========
@@ -613,69 +501,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   console.log('Reports & Exports functionality loaded');
 
   // ========== CHART EXPORT FUNCTIONALITY ==========
-  // Export Vaccination Rate per Purok Chart
+  // Export registered-patient counts from the active analytics response.
   const btnChartExport = document.querySelector('.btn-chart-export');
   if (btnChartExport) {
     btnChartExport.addEventListener('click', () => {
-      const period = document.getElementById('filter-date-display')?.value || 'October 2026';
+      const rows = analyticsData.puroks && analyticsData.puroks.puroks;
+      if (!rows) {
+        window.alert('Purok analytics are not available. Load the report data before exporting.');
+        return;
+      }
 
-      let csvContent = 'Purok,Vaccination_Rate_(%),Status\n';
-
-      purokChartData.labels.forEach((label, index) => {
-        const rate = purokChartData.values[index];
-        let status = '';
-        if (rate >= 80) status = 'Complete';
-        else if (rate >= 50) status = 'Moderate';
-        else if (rate > 0) status = 'Concern';
-        else status = 'No Data';
-
-        csvContent += `${label},${rate},${status}\n`;
-      });
-
-      csvContent += '\n';
-      csvContent += 'SUMMARY STATISTICS\n';
-      const average = (purokChartData.values.reduce((a, b) => a + b, 0) / (purokChartData.values.length || 1) || 0).toFixed(1);
-      const highest = purokChartData.values.length ? Math.max(...purokChartData.values) : 0;
-      const lowest = purokChartData.values.length ? Math.min(...purokChartData.values) : 0;
-      csvContent += `Average_Rate,${average}%\n`;
-      csvContent += `Highest_Rate,${highest}%\n`;
-      csvContent += `Lowest_Rate,${lowest}%\n`;
-
-      const filename = `Vaccination_Rate_per_Purok_${period.replace(/\s+/g, '_')}.csv`;
-      triggerDownload(csvContent, filename);
-
-      console.log(`✓ Exported: ${filename}`);
-      alert(`✓ CSV Exported Successfully!\n\nFile: ${filename}\n\n${purokChartData.labels.length} Puroks exported\nAverage vaccination rate: ${average}%`);
+      const csvContent = 'Purok,Registered_Patients\n' + rows
+        .map(row => `${csvField(row.name)},${Number(row.patients) || 0}`)
+        .join('\n');
+      const period = document.getElementById('analyticsPeriod')?.value || 'all';
+      const filename = `Registered_Patients_by_Purok_${period}.csv`;
+      triggerDownload(csvContent + '\n', filename);
     });
   }
 
-  // Export Vaccine Distribution Chart
+  // Export current immunization status counts.
   const btnDonutExport = document.querySelector('.btn-donut-export');
   if (btnDonutExport) {
     btnDonutExport.addEventListener('click', () => {
-      const period = document.getElementById('filter-date-display')?.value || 'October 2026';
+      const status = analyticsData.immunization && analyticsData.immunization.status;
+      if (!status) {
+        window.alert('Immunization analytics are not available. Load the report data before exporting.');
+        return;
+      }
 
-      let csvContent = 'Vaccine_Type,Doses_Administered,Percentage_of_Total\n';
-
-      const dosesTotal = vaccineChartData.values.reduce((a, b) => a + b, 0);
-
-      vaccineChartData.labels.forEach((label, index) => {
-        const doses = vaccineChartData.values[index];
-        const percentage = dosesTotal ? ((doses / dosesTotal) * 100).toFixed(1) : '0.0';
-        csvContent += `${label},${doses},${percentage}%\n`;
-      });
-
-      csvContent += '\n';
-      csvContent += 'SUMMARY\n';
-      csvContent += `Total_Doses_Administered,${dosesTotal}\n`;
-      csvContent += `Vaccine_Types,${vaccineChartData.labels.length}\n`;
-      csvContent += `Period,${period}\n`;
-
-      const filename = `Vaccine_Distribution_${period.replace(/\s+/g, '_')}.csv`;
-      triggerDownload(csvContent, filename);
-
-      console.log(`✓ Exported: ${filename}`);
-      alert(`✓ CSV Exported Successfully!\n\nFile: ${filename}\n\n${vaccineChartData.labels.length} Vaccine types exported\nTotal doses: ${dosesTotal}`);
+      const csvContent = 'Status,Count\n' + [
+        ['Completed', status.completed],
+        ['Due', status.due],
+        ['Overdue', status.overdue],
+        ['Scheduled', status.scheduled],
+      ].map(([label, count]) => `${label},${Number(count) || 0}`).join('\n');
+      const period = document.getElementById('analyticsPeriod')?.value || 'all';
+      const filename = `Immunization_Status_${period}.csv`;
+      triggerDownload(csvContent + '\n', filename);
     });
   }
 
@@ -704,7 +567,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof Chart === 'undefined') return;
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
-    if (analyticsInstances[canvasId]) analyticsInstances[canvasId].destroy();
+    if (analyticsInstances[canvasId]) {
+      analyticsInstances[canvasId].destroy();
+      delete analyticsInstances[canvasId];
+    }
     if (!labels.length || !values.length || values.every(v => Number(v) === 0)) {
       const card = canvas.closest('.chart-card');
       if (card) card.dataset.noData = 'true';
@@ -717,6 +583,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         canvas.parentNode.appendChild(empty);
       }
       return;
+    }
+    const card = canvas.closest('.chart-card');
+    if (card) {
+      delete card.dataset.noData;
+      card.querySelector('.empty-state')?.remove();
     }
     canvas.style.display = 'block';
     analyticsInstances[canvasId] = new Chart(canvas, {
@@ -744,12 +615,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   function setNoDataMessage(containerId, message) {
     const container = document.getElementById(containerId);
     if (!container) return;
-    container.innerHTML = `<p>${message}</p>`;
+    const notice = document.createElement('p');
+    notice.textContent = message;
+    container.replaceChildren(notice);
+  }
+
+  function clearAnalyticsCharts() {
+    Object.keys(analyticsInstances).forEach(canvasId => {
+      analyticsInstances[canvasId].destroy();
+      delete analyticsInstances[canvasId];
+    });
+    document.querySelectorAll('.chart-card canvas').forEach(canvas => {
+      canvas.style.display = 'none';
+    });
+    document.querySelectorAll('.chart-card .empty-state').forEach(message => message.remove());
+    document.querySelectorAll('.chart-card').forEach(card => delete card.dataset.noData);
   }
 
   async function refreshAnalytics() {
+    document.getElementById('legacyReportsCards')?.setAttribute('hidden', 'hidden');
+    analyticsData = {};
     const api = analyticsApi();
-    if (!api) return;
+    if (!api) {
+      clearAnalyticsCharts();
+      setNoDataMessage('analyticsKpiRow', 'Unable to load analytics: the API client is unavailable.');
+      return;
+    }
+    if (document.getElementById('analyticsPeriod')?.value === 'custom'
+      && (!document.getElementById('analyticsStart')?.value || !document.getElementById('analyticsEnd')?.value)) {
+      clearAnalyticsCharts();
+      setNoDataMessage('analyticsKpiRow', 'Choose both a start and end date to view analytics.');
+      return;
+    }
     const query = buildAnalyticsQuery();
     try {
       const [overview, puroks, immunization, maternal, bp, bites, workload, prescriptive] =
@@ -776,7 +673,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           ['BP records', totals.bp_records],
           ['animal-bite cases', totals.animal_bite_cases],
           ['referrals', totals.referrals],
-          ['overdue records', totals.overdue_records],
+          ['current overdue records (all dates)', totals.overdue_records],
         ].map(([label, value]) =>
           `<div class="report-card"><div class="report-card-header"><div><h3>${String(value ?? 0)}</h3><p>${label}</p></div></div></div>`
         ).join('');
@@ -797,10 +694,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const average = active
           ? Math.round(bhwRows.reduce((sum, row) => sum + Number(row.workload_score || 0), 0) / active)
           : 0;
-        bhwStats.innerHTML = `<p>Active BHWs: <strong>${active}</strong></p><p>Average workload score: <strong>${average}</strong></p>`;
+        bhwStats.innerHTML = `<p>Active BHWs: <strong>${active}</strong></p><p>Current average workload score: <strong>${average}</strong></p>`;
       }
-
-      document.getElementById('legacyReportsCards')?.setAttribute('hidden', 'hidden');
 
       const purokLabels = (puroks.puroks || []).map(r => r.name);
       renderAnalyticsChart('purokBarChart', 'bar', purokLabels,
@@ -823,8 +718,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (coverageStats) {
         const coverage = immunization.coverage || [];
         coverageStats.innerHTML = coverage.length
-          ? coverage.map(row => `<p>${row.purok}: <strong>${row.coverage_pct}%</strong><br><small>${row.completed_children} completed / ${row.eligible_children} eligible children</small></p>`).join('')
-          : '<p>No immunization coverage records for the selected period.</p>';
+          ? coverage.map(row => `<p>${row.purok}: <strong>${row.coverage_pct}%</strong><br><small>${row.completed_children} / ${row.eligible_children} registered children have at least one administered immunization record</small></p>`).join('')
+          : '<p>No immunization records for the selected period.</p>';
       }
 
       renderAnalyticsChart('maternalTrendChart', 'line',
@@ -862,8 +757,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           : '<p>No rule-based attention items for the selected filters.</p>';
       }
     } catch (err) {
-      document.getElementById('analyticsKpiRow')?.replaceChildren();
-      setNoDataMessage('analyticsKpiRow', 'No data available for the selected period.');
+      clearAnalyticsCharts();
+      const message = api.errorMessage ? api.errorMessage(err) : 'The analytics request failed.';
+      setNoDataMessage('analyticsKpiRow', `Unable to load analytics: ${message}`);
     }
   }
 
@@ -886,7 +782,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const custom = periodSelect.value === 'custom';
         if (start) start.hidden = !custom;
         if (end) end.hidden = !custom;
-        if (!custom) refreshAnalytics();
+        refreshAnalytics();
       });
     }
     if (purokSelect) purokSelect.addEventListener('change', refreshAnalytics);

@@ -4,6 +4,19 @@
 
 Analytics are generated from MariaDB through dedicated `/analytics/*` API endpoints. The frontend does not create live chart values. Purok and date filters are enforced by server-side queries.
 
+## Date-range behavior
+
+Date ranges filter records using the relevant event date for each dataset:
+
+- Patients, children, and maternal records: record creation date.
+- Immunizations: administered date, otherwise scheduled date, otherwise record creation date.
+- Blood pressure: reading date.
+- Animal-bite cases: bite date.
+- Referrals: referral date.
+- Prenatal activity and follow-up reports: visit date and follow-up date respectively.
+
+The date range selects records by those event dates. Statuses use each selected record's current stored state and are not reconstructed as historical states for the selected range. The overview overdue KPI and BHW workload are current snapshots across all dates in the selected Purok scope; they do not change with the date filter. Coverage uses the selected child-registration cohort and current administration history. BP attention is calculated from readings in the selected date range.
+
 ## KPI definitions
 
 - Total patients: active, non-deleted patient records in scope.
@@ -25,9 +38,10 @@ Analytics are generated from MariaDB through dedicated `/analytics/*` API endpoi
 
 - Status: completed when administered, due on the scheduled date, overdue before the scheduled date, scheduled for future dates.
 - Activity over time: number of immunization records with `administered_date` grouped by YYYY-MM.
-- Coverage denominator: distinct children in the selected Purok scope.
-- Coverage numerator: distinct children with at least one administered immunization record.
-- Coverage formula: completed children / eligible children * 100.
+- Registered-child indicator numerator: distinct registered children with at least one administered immunization record.
+- Registered-child indicator denominator: distinct child records in the selected Purok and child-registration date scope. Current administration history is evaluated as a snapshot.
+- Registered-child indicator formula: children with at least one administered record / registered children * 100.
+- This indicator is **not immunization schedule coverage**: the system does not currently determine age-eligible vaccines or whether each child completed the required dose schedule.
 
 ## Maternal monitoring
 
@@ -44,6 +58,7 @@ The system does not diagnose disease. Values at systolic 140 or above or diastol
 - Monthly chart: BP records grouped by reading month.
 - Purok chart: BP record count by Purok.
 - Attention chart: reading count at or above the monitoring rule.
+- Elevated readings remain in the follow-up queue until a linked BP follow-up is marked completed; they do not expire based on age alone.
 
 ## Animal bites and referrals
 
@@ -54,11 +69,11 @@ The system does not diagnose disease. Values at systolic 140 or above or diastol
 
 ## BHW workload
 
-Workload score is:
+Workload score is the current number of:
 
 `overdue child follow-ups + overdue maternal follow-ups + pending referrals`
 
-It excludes completed historical records and is not a clinical workload measure.
+Pending referrals include the `Created` and `Pending` states. When a Purok is selected, all workload components are restricted to that Purok. The score excludes completed historical records and is not a clinical workload measure.
 
 ## Prescriptive rules
 

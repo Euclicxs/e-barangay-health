@@ -49,6 +49,48 @@ abstract class BaseRepository
         return ($d && $d->format('Y-m-d') === (string) $value) ? (string) $value : null;
     }
 
+    protected function dateRange(array $q): array
+    {
+        $period = (string) ($q['period'] ?? 'all');
+        $start = null;
+        $end = null;
+
+        if ($period === 'current_month') {
+            $start = date('Y-m-01');
+            $end = date('Y-m-t');
+        } elseif ($period === 'previous_month') {
+            $start = date('Y-m-01', strtotime('first day of previous month'));
+            $end = date('Y-m-t', strtotime('last day of previous month'));
+        } elseif ($period === 'current_quarter') {
+            $month = ((int) date('n') - 1) - ((int) date('n') - 1) % 3 + 1;
+            $start = date('Y-' . str_pad((string) $month, 2, '0', STR_PAD_LEFT) . '-01');
+            $end = date('Y-m-d', strtotime($start . ' +3 months -1 day'));
+        } elseif ($period === 'current_year') {
+            $start = date('Y-01-01');
+            $end = date('Y-12-31');
+        } elseif ($period === 'custom') {
+            $start = $this->nullableDate($q['start_date'] ?? null);
+            $end = $this->nullableDate($q['end_date'] ?? null);
+            if ($start === null || $end === null) {
+                Response::validation(['date_range' => 'Both start and end dates must be valid dates for a custom range.']);
+            }
+            if ($start > $end) {
+                Response::validation(['date_range' => 'Start date must not be after end date.']);
+            }
+        }
+
+        return [$start, $end];
+    }
+
+    protected function dateRangePredicate(string $column, ?string $start, ?string $end): array
+    {
+        if ($start === null || $end === null) {
+            return ['', []];
+        }
+
+        return ["$column BETWEEN ? AND ?", [$start, $end]];
+    }
+
     protected function requireValidDate(array $data, array $keys, string $field): void
     {
         $value = $this->val($data, $keys);

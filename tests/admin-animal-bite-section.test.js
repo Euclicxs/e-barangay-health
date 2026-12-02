@@ -17,7 +17,7 @@ let testsPassed = 0;
 let testsFailed = 0;
 const failures = [];
 
-function buildWindowHarness() {
+async function buildWindowHarness() {
   const htmlPath = path.join(__dirname, '../html/admin.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
@@ -57,6 +57,14 @@ function buildWindowHarness() {
       window.Chart = function () {
         return { destroy() {} };
       };
+      window.AppData = {
+        ready: Promise.resolve(),
+        refresh: () => Promise.resolve()
+      };
+      window.ApiClient = {
+        get: (url) => Promise.resolve(url === '/auth/me' ? { user: { role: 'admin' } } : []),
+        errorMessage: (error) => error.message
+      };
     }
   });
 
@@ -69,6 +77,7 @@ function buildWindowHarness() {
 
   const event = new window.Event('DOMContentLoaded', { bubbles: true, cancelable: false });
   window.document.dispatchEvent(event);
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   return { dom, document: window.document, window };
 }
@@ -111,10 +120,10 @@ function expect(actual) {
   };
 }
 
-function test(name, fn) {
+async function test(name, fn) {
   try {
     console.log(`\n--- Running: ${name} ---`);
-    fn();
+    await fn();
     testsPassed++;
     console.log(`✓ PASSED: ${name}`);
   } catch (error) {
@@ -125,14 +134,14 @@ function test(name, fn) {
   }
 }
 
-function runTests() {
+async function runTests() {
   console.log('='.repeat(60));
   console.log('ADMIN - ANIMAL BITE & REFERRAL SECTION VERIFICATION');
   console.log('='.repeat(60));
   console.log('Verifies admin bite registry, referral log, purok filter & slip action\n');
 
-  test('Sidebar exposes an Animal Bite & Referral nav item and the section exists', () => {
-    const { dom, document } = buildWindowHarness();
+  await test('Sidebar exposes an Animal Bite & Referral nav item and the section exists', async () => {
+    const { dom, document } = await buildWindowHarness();
     try {
       const navLink = document.querySelector('a.nav-link[data-section="animal-bite"]');
       expect(navLink).not.toBeNull();
@@ -144,8 +153,8 @@ function runTests() {
     }
   });
 
-  test('Clicking the nav item activates the Animal Bite section', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('Clicking the nav item activates the Animal Bite section', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const navLink = document.querySelector('a.nav-link[data-section="animal-bite"]');
       navLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
@@ -155,8 +164,8 @@ function runTests() {
     }
   });
 
-  test('Bite registry renders all 12 rows with correct chips and Category III highlight', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('Bite registry renders all 12 rows with correct chips and Category III highlight', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const rows = document.querySelectorAll('#biteRegistryBody tr');
       expect(rows.length).toBe(12);
@@ -172,8 +181,8 @@ function runTests() {
     }
   });
 
-  test('Referral log renders all 10 rows', () => {
-    const { dom, document } = buildWindowHarness();
+  await test('Referral log renders all 10 rows', async () => {
+    const { dom, document } = await buildWindowHarness();
     try {
       const rows = document.querySelectorAll('#referralLogBody tr');
       expect(rows.length).toBe(10);
@@ -184,8 +193,8 @@ function runTests() {
     }
   });
 
-  test('Purok filter narrows the bite registry and referral log', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('Purok filter narrows the bite registry and referral log', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const picker = document.getElementById('biteSectionPurokFilter');
       expect(picker.options.length).toBe(15); // All Puroks + 14 puroks
@@ -202,8 +211,8 @@ function runTests() {
     }
   });
 
-  test('View Slip action opens the official slip with populated patient data', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('View Slip action opens the official slip with populated patient data', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const btn = document.querySelector('#biteRegistryBody .btn-tbl-slip[data-code="POB-AB-010"]');
       expect(btn).not.toBeNull();
@@ -225,8 +234,8 @@ function runTests() {
     }
   });
 
-  test('Escape key closes the slip modal', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('Escape key closes the slip modal', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const btn = document.querySelector('#biteRegistryBody .btn-tbl-slip[data-code="POB-AB-010"]');
       btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true, view: window }));
@@ -240,8 +249,8 @@ function runTests() {
     }
   });
 
-  test('Animal Bite & Referral summary card jumps to the new section', () => {
-    const { dom, document, window } = buildWindowHarness();
+  await test('Animal Bite & Referral summary card jumps to the new section', async () => {
+    const { dom, document, window } = await buildWindowHarness();
     try {
       const card = document.getElementById('statBitesCard');
       expect(card).not.toBeNull();
