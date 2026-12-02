@@ -149,6 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const payload = {
         name: `${(first && first.value) || ''} ${(last && last.value) || ''}`.trim(),
         purok_id: purokId,
+        sex: 'Female',
         birthDate: birthYear !== null ? `${birthYear}-01-01` : null,
         contact: contact ? contact.value.trim() : '',
         lastVisitDate: visitDate,

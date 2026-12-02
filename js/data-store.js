@@ -1,6 +1,6 @@
 /**
  * DATA STORE
- * Hydrates the legacy in-page dataset (`purokData`) from the PHP API and
+ * Hydrates the shared in-page dataset (`purokData`) from the selected API and
  * exposes the session/credential helper globals the existing page modules use.
  *
  * The API is the source of truth. Nothing here writes to localStorage; the
@@ -256,14 +256,33 @@
     return 0;
   }
 
-  async function clearSession() {
+  async function revokeClientSession(client) {
     try {
-      if (apiReady() && state.user) {
-        await Api.post('/auth/logout', {}, { keepalive: true });
-      }
+      const me = await client.get('/auth/me');
+      client.setCsrfToken(me && me.csrf);
+      await client.post('/auth/logout', {}, { keepalive: true });
     } catch (err) {
-      /* Logging out locally is still correct if the server call fails. */
+      if (!err || err.status !== 401) throw err;
     }
+  }
+
+  async function clearSession() {
+    const clients = Array.from(new Set([
+      global.LegacyApiClient,
+      global.LaravelApiClient,
+      Api,
+    ].filter(function (client) {
+      return client && typeof client.get === 'function';
+    })));
+    const results = await Promise.allSettled(clients.map(revokeClientSession));
+    const failures = results
+      .filter(function (result) {
+        return result.status === 'rejected';
+      })
+      .map(function (result) {
+        return result.reason;
+      });
+
     state.user = null;
     state.csrf = null;
     state.users = [];
@@ -274,6 +293,12 @@
     } catch (err) {
       /* ignore */
     }
+    if (failures.length) {
+      global.console.error('Unable to revoke every API session during logout.', failures);
+      global.alert('Some server sessions could not be revoked. Please close this browser and try again later.');
+      return false;
+    }
+    return true;
   }
 
   function logout() {

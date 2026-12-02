@@ -1,8 +1,8 @@
 /**
  * API CLIENT
- * Thin fetch wrapper for the e-Barangay Health PHP API.
+ * Thin fetch wrapper for the e-Barangay Health APIs.
  *
- * - Same-origin session cookie (credentials: 'same-origin')
+ * - Same-origin legacy API and credentialed Laravel API clients
  * - JSON request/response envelopes: { ok, data, meta? } / { ok:false, error }
  * - CSRF token sent as X-CSRF-Token on every state-changing request
  * - Errors surface as ApiError with status/code/details so callers can show
@@ -11,11 +11,11 @@
 (function (global) {
   'use strict';
 
-  if (global.ApiClient) {
+  if (global.ApiClient && global.LaravelApiClient) {
     return;
   }
 
-  function resolveBase() {
+  function resolveLegacyBase() {
     // Prefer the URL this script was loaded from: <app>/js/api-client.js
     // => <app>/backend/public/api. Fall back to the relative path used by pages.
     try {
@@ -29,9 +29,6 @@
     return '../backend/public/api';
   }
 
-  const BASE = resolveBase();
-  let csrfToken = null;
-
   class ApiError extends Error {
     constructor(message, status, code, details) {
       super(message || 'Request failed.');
@@ -42,84 +39,101 @@
     }
   }
 
-  function setCsrfToken(token) {
-    csrfToken = token || null;
-  }
+  function createClient(baseUrl, credentials) {
+    let csrfToken = null;
 
-  function getCsrfToken() {
-    return csrfToken;
-  }
-
-  async function request(method, path, body, options) {
-    const opts = options || {};
-    const upper = String(method || 'GET').toUpperCase();
-    const headers = { Accept: 'application/json' };
-
-    let payload;
-    if (body !== undefined && body !== null) {
-      headers['Content-Type'] = 'application/json';
-      payload = JSON.stringify(body);
+    function setCsrfToken(token) {
+      csrfToken = token || null;
     }
 
-    if (csrfToken && upper !== 'GET' && upper !== 'HEAD' && upper !== 'OPTIONS') {
-      headers['X-CSRF-Token'] = csrfToken;
+    function getCsrfToken() {
+      return csrfToken;
     }
 
-    let response;
-    try {
-      response = await global.fetch(BASE + path, {
-        method: upper,
-        headers,
-        credentials: 'same-origin',
-        body: payload,
-        keepalive: !!opts.keepalive,
-      });
-    } catch (err) {
-      throw new ApiError(
-        'Unable to reach the server. Check that Apache and MariaDB are running.',
-        0,
-        'NETWORK_ERROR'
-      );
+    async function request(method, path, body, options) {
+      const opts = options || {};
+      const upper = String(method || 'GET').toUpperCase();
+      const headers = { Accept: 'application/json' };
+
+      let payload;
+      if (body !== undefined && body !== null) {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(body);
+      }
+
+      if (csrfToken && upper !== 'GET' && upper !== 'HEAD' && upper !== 'OPTIONS') {
+        headers['X-CSRF-Token'] = csrfToken;
+      }
+
+      let response;
+      try {
+        response = await global.fetch(baseUrl + path, {
+          method: upper,
+          headers,
+          credentials,
+          body: payload,
+          keepalive: !!opts.keepalive,
+        });
+      } catch (err) {
+        throw new ApiError(
+          'Unable to reach the server. Check that Apache and MariaDB are running.',
+          0,
+          'NETWORK_ERROR'
+        );
+      }
+
+      let json = null;
+      try {
+        json = await response.json();
+      } catch (err) {
+        json = null;
+      }
+
+      if (!response.ok || (json && json.ok === false)) {
+        const error = (json && json.error) || {};
+        throw new ApiError(
+          error.message || `Request failed (HTTP ${response.status}).`,
+          response.status,
+          error.code || 'HTTP_ERROR',
+          error.details || null
+        );
+      }
+
+      return json || { ok: true, data: null };
     }
 
-    let json = null;
-    try {
-      json = await response.json();
-    } catch (err) {
-      json = null;
+    async function get(path, options) {
+      const json = await request('GET', path, undefined, options);
+      return json.data;
     }
 
-    if (!response.ok || (json && json.ok === false)) {
-      const error = (json && json.error) || {};
-      throw new ApiError(
-        error.message || `Request failed (HTTP ${response.status}).`,
-        response.status,
-        error.code || 'HTTP_ERROR',
-        error.details || null
-      );
+    async function post(path, body, options) {
+      const json = await request('POST', path, body, options);
+      return json.data;
     }
 
-    return json || { ok: true, data: null };
-  }
+    async function put(path, body, options) {
+      const json = await request('PUT', path, body, options);
+      return json.data;
+    }
 
-  async function get(path, options) {
-    const json = await request('GET', path, undefined, options);
-    return json.data;
-  }
+    async function del(path, options) {
+      const json = await request('DELETE', path, undefined, options);
+      return json.data;
+    }
 
-  async function post(path, body, options) {
-    const json = await request('POST', path, body, options);
-    return json.data;
-  }
-
-  async function put(path, body, options) {
-    const json = await request('PUT', path, body, options);
-    return json.data;
-  }
-
-  async function del(path, options) {
-    const json = await request('DELETE', path, undefined, options);
-    return json.data;
+    return {
+      baseUrl,
+      ApiError,
+      request,
+      get,
+      post,
+      put,
+      del,
+      setCsrfToken,
+      getCsrfToken,
+      errorMessage,
+    };
   }
 
   function errorMessage(err) {
@@ -134,16 +148,18 @@
     return err.message || String(err);
   }
 
-  global.ApiClient = {
-    baseUrl: BASE,
-    ApiError,
-    request,
-    get,
-    post,
-    put,
-    del,
-    setCsrfToken,
-    getCsrfToken,
-    errorMessage,
-  };
+  const legacyBase = resolveLegacyBase();
+  const script = document.currentScript;
+  const laravelPort = script && script.dataset.laravelPort
+    ? script.dataset.laravelPort
+    : '8081';
+  const laravelBase = `${global.location.protocol}//${global.location.hostname}:${laravelPort}/api`;
+
+  global.LaravelApiClient = global.LaravelApiClient
+    || createClient(laravelBase, 'include');
+  global.LegacyApiClient = global.LegacyApiClient
+    || createClient(legacyBase, 'same-origin');
+  global.ApiClient = script && script.dataset.api === 'laravel'
+    ? global.LaravelApiClient
+    : global.LegacyApiClient;
 })(window);

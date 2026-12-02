@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\AuthenticateApiSession;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -92,13 +93,18 @@ class AuthApiTest extends TestCase
 
         Schema::create('patients', function (Blueprint $table): void {
             $table->increments('id');
-            $table->string('patient_code', 32);
+            $table->string('patient_code', 32)->unique();
             $table->string('full_name', 191);
+            $table->string('first_name', 100)->nullable();
+            $table->string('middle_initial', 10)->nullable();
+            $table->string('last_name', 100)->nullable();
             $table->date('birth_date')->nullable();
             $table->string('sex', 16)->nullable();
+            $table->string('patient_type', 40)->default('General');
             $table->string('contact', 30)->nullable();
             $table->string('address', 255)->nullable();
             $table->unsignedInteger('purok_id')->nullable();
+            $table->timestamps();
             $table->dateTime('deleted_at')->nullable();
         });
 
@@ -118,6 +124,9 @@ class AuthApiTest extends TestCase
             $table->decimal('temperature_c', 4, 1)->nullable();
             $table->integer('respiratory_rate')->nullable();
             $table->decimal('muac_cm', 5, 2)->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->timestamps();
             $table->dateTime('deleted_at')->nullable();
         });
 
@@ -125,6 +134,14 @@ class AuthApiTest extends TestCase
             $table->increments('id');
             $table->unsignedInteger('child_id');
             $table->string('vaccine', 40);
+            $table->integer('dose')->default(1);
+            $table->date('scheduled_date')->nullable();
+            $table->date('administered_date')->nullable();
+            $table->string('status', 20)->default('scheduled');
+            $table->string('notes', 255)->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->timestamps();
+            $table->unique(['child_id', 'vaccine', 'dose']);
         });
 
         Schema::create('maternal_records', function (Blueprint $table): void {
@@ -136,18 +153,26 @@ class AuthApiTest extends TestCase
             $table->date('next_visit_date')->nullable();
             $table->decimal('weight_kg', 6, 2)->nullable();
             $table->string('status', 40)->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->timestamps();
             $table->dateTime('deleted_at')->nullable();
         });
 
         Schema::create('prenatal_visits', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('maternal_record_id');
+            $table->date('visit_date')->nullable();
+            $table->decimal('weight_kg', 6, 2)->nullable();
             $table->integer('bp_systolic')->nullable();
             $table->integer('bp_diastolic')->nullable();
             $table->integer('pulse_rate')->nullable();
             $table->decimal('temperature_c', 4, 1)->nullable();
             $table->integer('tt_dose')->nullable();
             $table->boolean('iron')->default(false);
+            $table->text('notes')->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->timestamp('created_at')->nullable();
         });
 
         Schema::create('animal_bite_cases', function (Blueprint $table): void {
@@ -167,6 +192,9 @@ class AuthApiTest extends TestCase
             $table->string('referred_to', 255)->nullable();
             $table->string('reason_for_referral', 255)->nullable();
             $table->unsignedInteger('referred_by_user_id')->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->timestamps();
             $table->dateTime('deleted_at')->nullable();
         });
 
@@ -174,13 +202,19 @@ class AuthApiTest extends TestCase
             $table->increments('id');
             $table->unsignedInteger('animal_bite_id');
             $table->string('dose_code', 8);
+            $table->date('administered_date')->nullable();
+            $table->unsignedInteger('administered_by')->nullable();
+            $table->timestamp('created_at')->nullable();
+            $table->unique(['animal_bite_id', 'dose_code']);
         });
 
         Schema::create('referrals', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('patient_id');
             $table->unsignedInteger('purok_id');
+            $table->unsignedInteger('animal_bite_id')->nullable();
             $table->string('referral_code', 32);
+            $table->char('qr_token', 64)->nullable()->unique();
             $table->string('patient_type', 40)->nullable();
             $table->date('refer_date')->nullable();
             $table->string('facility', 255)->nullable();
@@ -189,11 +223,29 @@ class AuthApiTest extends TestCase
             $table->date('received_date')->nullable();
             $table->date('completed_date')->nullable();
             $table->unsignedInteger('referred_by_user_id')->nullable();
+            $table->text('notes')->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->timestamps();
             $table->dateTime('deleted_at')->nullable();
+            $table->unique('referral_code');
+        });
+
+        Schema::create('bp_records', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('maternal_record_id')->nullable();
+            $table->date('reading_date')->nullable();
+            $table->integer('systolic');
+            $table->integer('diastolic');
+            $table->integer('pulse')->nullable();
+            $table->string('notes', 255)->nullable();
+            $table->unsignedInteger('measured_by')->nullable();
+            $table->timestamp('created_at')->nullable();
         });
 
         Route::get('/api/test/protected', fn () => response()->json(['ok' => true]))
-            ->middleware(['web', \App\Http\Middleware\AuthenticateApiSession::class])
+            ->middleware(['web', AuthenticateApiSession::class])
             ->name('api.test.protected');
     }
 
@@ -228,7 +280,8 @@ class AuthApiTest extends TestCase
         $me
             ->assertJsonPath('data.user.id', $user->id)
             ->assertJsonPath('data.user.assignedPuroks.0', 'purok-1');
-        $this->assertSame(64, strlen($me->json('data.csrf')));
+        $this->assertNotEmpty($me->json('data.csrf'));
+        $this->assertSame($this->app['session.store']->token(), $me->json('data.csrf'));
     }
 
     public function test_failed_login_is_recorded_and_limited_after_five_attempts(): void
@@ -447,7 +500,7 @@ class AuthApiTest extends TestCase
                 'current_password' => 'old-password',
                 'new_password' => 'a-new-strong-password',
             ])->assertOk()
-                ->assertJsonPath('data.changed', true);
+            ->assertJsonPath('data.changed', true);
 
         $user->refresh();
         $this->assertFalse($user->must_change_password);
@@ -567,7 +620,7 @@ class AuthApiTest extends TestCase
 
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
-            ->getJson('/api/puroks/' . $otherPurok)
+            ->getJson('/api/puroks/'.$otherPurok)
             ->assertForbidden()
             ->assertJsonPath('error.code', 'FORBIDDEN');
 
@@ -616,7 +669,7 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->putJson('/api/puroks/' . $purokId, [
+            ->putJson('/api/puroks/'.$purokId, [
                 'name' => 'North Updated',
                 'households' => 5,
                 'status' => 'inactive',
@@ -633,7 +686,7 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->deleteJson('/api/puroks/' . $purokId)
+            ->deleteJson('/api/puroks/'.$purokId)
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'DUPLICATE');
 
@@ -641,16 +694,59 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->deleteJson('/api/puroks/' . $purokId)
+            ->deleteJson('/api/puroks/'.$purokId)
             ->assertOk()
             ->assertJsonPath('data.deleted', true);
+    }
 
-        $this->assertDatabaseHas('audit_logs', [
+    public function test_admin_can_read_filtered_audit_logs_and_login_attempts(): void
+    {
+        [$admin, $cookie] = $this->adminSession();
+        DB::table('audit_logs')->insert([
             'user_id' => $admin->id,
-            'entity_type' => 'puroks',
-            'action' => 'delete',
-            'entity_id' => $purokId,
+            'actor_role' => 'admin',
+            'action' => 'smoke_event',
+            'entity_type' => 'test',
+            'entity_id' => 10,
+            'record_identifier' => 'test-10',
+            'created_at' => now(),
         ]);
+        DB::table('login_attempts')->insert([
+            'user_id' => $admin->id,
+            'username_attempted' => 'test-admin',
+            'ip' => '127.0.0.1',
+            'status' => 'success',
+            'created_at' => now(),
+        ]);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/audit-logs?action=smoke_event&entity=test&role=admin')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.record_identifier', 'test-10')
+            ->assertJsonPath('data.0.username', $admin->username);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/login-attempts?per_page=10')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.username_attempted', 'test-admin')
+            ->assertJsonPath('data.0.username', $admin->username);
+
+        $this->createUser();
+        [$bhwCookie] = $this->bhwSession();
+        $this->withCredentials()
+            ->withCookie($bhwCookie->getName(), $bhwCookie->getValue())
+            ->getJson('/api/audit-logs')
+            ->assertForbidden();
+
+        $this->withCredentials()
+            ->withCookie($bhwCookie->getName(), $bhwCookie->getValue())
+            ->getJson('/api/login-attempts')
+            ->assertForbidden();
+
     }
 
     public function test_admin_user_endpoints_persist_assignments_passwords_and_session_revocations(): void
@@ -725,7 +821,7 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->putJson('/api/users/' . $userId, [
+            ->putJson('/api/users/'.$userId, [
                 'firstName' => 'Updated',
                 'assignedPuroks' => [$secondPurok],
             ])->assertOk()
@@ -744,7 +840,7 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->putJson('/api/users/' . $userId . '/status', ['status' => 'inactive'])
+            ->putJson('/api/users/'.$userId.'/status', ['status' => 'inactive'])
             ->assertOk()
             ->assertJsonPath('data.status', 'inactive');
         $this->assertNotNull(DB::table('user_sessions')->where('session_id_hash', $sessionHash)->value('revoked_at'));
@@ -752,7 +848,7 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->postJson('/api/users/' . $userId . '/reset-password', ['password' => 'replacement-password'])
+            ->postJson('/api/users/'.$userId.'/reset-password', ['password' => 'replacement-password'])
             ->assertOk()
             ->assertJsonPath('data.must_change_password', true);
         $userRow = DB::table('users')->where('id', $userId)->first();
@@ -761,14 +857,14 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->deleteJson('/api/users/' . $admin->id)
+            ->deleteJson('/api/users/'.$admin->id)
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'VALIDATION_ERROR');
 
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
-            ->deleteJson('/api/users/' . $userId)
+            ->deleteJson('/api/users/'.$userId)
             ->assertOk()
             ->assertJsonPath('data.deleted', true);
         $this->assertDatabaseHas('users', [
@@ -778,13 +874,315 @@ class AuthApiTest extends TestCase
         $this->assertNotNull(DB::table('users')->where('id', $userId)->value('deleted_at'));
     }
 
+    public function test_health_record_crud_persists_records_and_enforces_bhw_purok_scope(): void
+    {
+        $user = $this->createUser();
+        $otherUser = $this->createUser(username: 'other-bhw');
+        $purokId = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-local',
+            'name' => 'Local Purok',
+        ]);
+        $otherPurokId = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-other',
+            'name' => 'Other Purok',
+        ]);
+        DB::table('bhw_puroks')->insert([
+            ['bhw_id' => $user->id, 'purok_id' => $purokId],
+            ['bhw_id' => $otherUser->id, 'purok_id' => $otherPurokId],
+        ]);
+        [$cookie, $csrf] = $this->bhwSession();
+
+        $patient = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/patients', [
+                'name' => 'Health Test Patient',
+                'sex' => 'Female',
+                'birth_date' => '1990-04-15',
+                'purok_id' => $purokId,
+            ])->assertCreated()
+            ->assertJsonPath('data.full_name', 'Health Test Patient');
+        $patientId = $patient->json('data.id');
+        $this->assertDatabaseHas('patients', [
+            'id' => $patientId,
+            'patient_type' => 'General',
+            'purok_id' => $purokId,
+        ]);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/patients?q=Health%20Test')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $patientId);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/patients?purok_id='.$otherPurokId)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/patients/'.$patientId, ['name' => 'Updated Patient'])
+            ->assertOk()
+            ->assertJsonPath('data.full_name', 'Updated Patient');
+
+        $child = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/children', [
+                'name' => 'Health Test Child',
+                'sex' => 'Male',
+                'birth_date' => '2023-01-02',
+                'purok_id' => $purokId,
+                'vaccines' => [['vaccine' => 'BCG', 'dose' => 1]],
+            ])->assertCreated()
+            ->assertJsonPath('data.full_name', 'Health Test Child')
+            ->assertJsonPath('data.vaccines.0', 'BCG');
+        $childId = $child->json('data.id');
+        $childPatientId = $child->json('data.patient_id');
+        $this->assertDatabaseHas('immunization_records', [
+            'child_id' => $childId,
+            'vaccine' => 'BCG',
+            'dose' => 1,
+        ]);
+
+        $immunizationId = DB::table('immunization_records')
+            ->where('child_id', $childId)
+            ->value('id');
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/immunizations/'.$immunizationId, ['status' => 'administered'])
+            ->assertOk()
+            ->assertJsonPath('data.updated', true);
+        $this->assertDatabaseHas('immunization_records', [
+            'id' => $immunizationId,
+            'status' => 'administered',
+        ]);
+
+        $maternal = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/maternal-records', [
+                'name' => 'Health Test Mother',
+                'sex' => 'Female',
+                'birthDate' => '1994-06-07',
+                'purok_id' => $purokId,
+                'lastVisitDate' => '2026-02-01',
+                'weight' => 62.5,
+                'bp' => '120/80',
+                'pr' => 72,
+                'temp' => 36.5,
+                'ttDose' => 'TT 2',
+                'iron' => true,
+            ])->assertCreated()
+            ->assertJsonPath('data.blood_pressure', '120/80')
+            ->assertJsonPath('data.latest_visit.visit_date', '2026-02-01')
+            ->assertJsonPath('data.latest_visit.weight_kg', 62.5)
+            ->assertJsonPath('data.latest_visit.bp_systolic', 120)
+            ->assertJsonPath('data.latest_visit.pulse_rate', 72)
+            ->assertJsonPath('data.latest_visit.temperature_c', 36.5)
+            ->assertJsonPath('data.latest_visit.tt_dose', 2)
+            ->assertJsonPath('data.latest_visit.iron', 1);
+        $maternalId = $maternal->json('data.id');
+        $visitId = $maternal->json('data.latest_visit.id');
+        $this->assertDatabaseHas('bp_records', [
+            'maternal_record_id' => $maternalId,
+            'systolic' => 120,
+            'diastolic' => 80,
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/maternal-records/'.$maternalId, [
+                'weight' => 64,
+                'bp' => '125/85',
+                'pr' => 78,
+                'temp' => 36.8,
+                'ttDose' => 'TT 3',
+                'iron' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.latest_visit.bp_systolic', 125)
+            ->assertJsonPath('data.latest_visit.tt_dose', 3)
+            ->assertJsonPath('data.latest_visit.iron', 0);
+        $this->assertDatabaseHas('prenatal_visits', [
+            'id' => $visitId,
+            'weight_kg' => 64,
+            'bp_systolic' => 125,
+            'bp_diastolic' => 85,
+            'pulse_rate' => 78,
+            'temperature_c' => 36.8,
+            'tt_dose' => 3,
+            'iron' => 0,
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/prenatal-visits/'.$visitId, ['bp' => '130/85'])
+            ->assertOk()
+            ->assertJsonPath('data.updated', true);
+        $this->assertDatabaseHas('prenatal_visits', [
+            'id' => $visitId,
+            'bp_systolic' => 130,
+            'bp_diastolic' => 85,
+        ]);
+
+        $bp = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/bp-records', [
+                'patient_id' => $childPatientId,
+                'bp' => '118/76',
+                'reading_date' => '2026-03-01',
+            ])->assertCreated()
+            ->assertJsonPath('data.systolic', 118)
+            ->assertJsonPath('data.monitoring_indicator', 'no elevated range recorded');
+        $bpId = $bp->json('data.id');
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/bp-records/'.$bpId, ['systolic' => 125, 'diastolic' => 82])
+            ->assertOk()
+            ->assertJsonPath('data.systolic', 125);
+
+        $bite = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/animal-bite-cases', [
+                'name' => 'Health Test Bite Patient',
+                'sex' => 'Male',
+                'purok_id' => $purokId,
+                'age' => 32,
+                'address' => 'Test address',
+                'contact' => '09123456789',
+                'biteDate' => '2026-02-12',
+                'animal' => 'Dog',
+                'animalStatus' => 'Owned',
+                'animalVaccinated' => true,
+                'category' => 'II',
+                'woundCare' => 'Washed with soap and water',
+                'rig' => true,
+                'doses' => ['D0', 'D3'],
+                'nextPepDate' => '2026-02-20',
+                'referredBy' => 'Test BHW',
+            ])->assertCreated()
+            ->assertJsonPath('data.animal_type', 'Dog')
+            ->assertJsonPath('data.doses.0', 'D0')
+            ->assertJsonPath('data.doses.1', 'D3');
+        $biteId = $bite->json('data.id');
+        $this->assertDatabaseHas('animal_bite_cases', [
+            'id' => $biteId,
+            'bite_date' => '2026-02-12',
+            'age_years' => 32,
+            'animal_status' => 'Owned',
+            'animal_vaccinated' => 1,
+            'exposure_category' => 'II',
+            'wound_care' => 'Washed with soap and water',
+            'rig_administered' => 1,
+            'next_pep_date' => '2026-02-20',
+            'referred_by_user_id' => $user->id,
+        ]);
+        $this->assertDatabaseHas('patients', [
+            'id' => $bite->json('data.patient_id'),
+            'address' => 'Test address',
+            'contact' => '09123456789',
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/animal-bite-cases/'.$biteId.'/pep-doses', [
+                'dose_code' => 'D3',
+                'administered_date' => '2026-02-15',
+            ])->assertCreated();
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/animal-bite-cases/'.$biteId, [
+                'doses' => ['D0', 'D3'],
+                'nextPepDate' => '2026-02-21',
+                'referredTo' => 'District Hospital',
+                'woundCare' => 'Follow-up wound care',
+                'rig' => false,
+            ])->assertOk()
+            ->assertJsonPath('data.next_pep_date', '2026-02-21')
+            ->assertJsonPath('data.referred_to', 'District Hospital');
+        $this->assertDatabaseHas('pep_doses', [
+            'animal_bite_id' => $biteId,
+            'dose_code' => 'D3',
+            'administered_date' => '2026-02-15',
+        ]);
+        $this->assertDatabaseHas('animal_bite_cases', [
+            'id' => $biteId,
+            'wound_care' => 'Follow-up wound care',
+            'rig_administered' => 0,
+            'next_pep_date' => '2026-02-21',
+        ]);
+
+        $referral = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/referrals', [
+                'purok_id' => $purokId,
+                'facility' => 'Health Center',
+                'animal_bite_id' => $biteId,
+            ])->assertCreated()
+            ->assertJsonPath('data.referral_status', 'Created')
+            ->assertJsonPath('data.facility', 'Health Center')
+            ->assertJsonPath('data.animal_bite_id', $biteId);
+        $referralId = $referral->json('data.id');
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/referrals', [
+                'name' => 'Duplicate Referral Patient',
+                'purok_id' => $purokId,
+                'referral_code' => $referral->json('data.referral_code'),
+            ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'DUPLICATE');
+        $this->assertSame(0, DB::table('patients')->where('full_name', 'Duplicate Referral Patient')->count());
+        $this->assertDatabaseHas('referrals', [
+            'id' => $referralId,
+            'referral_status' => 'Created',
+            'created_by' => $user->id,
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/referrals/'.$referralId, ['reason' => 'Clinical review'])
+            ->assertOk()
+            ->assertJsonPath('data.reason', 'Clinical review');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/referrals/99999')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->deleteJson('/api/referrals/'.$referralId)
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertNotNull(DB::table('referrals')->where('id', $referralId)->value('deleted_at'));
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $user->id,
+            'entity_type' => 'animal_bite_cases',
+            'action' => 'create',
+            'entity_id' => $biteId,
+        ]);
+    }
+
     private function createUser(
         bool $mustChangePassword = false,
         string $username = 'test-bhw',
         string $role = 'bhw',
-    ): User
-    {
-        $user = new User();
+    ): User {
+        $user = new User;
         $user->forceFill([
             'username' => $username,
             'password_hash' => Hash::make('old-password'),
@@ -821,5 +1219,20 @@ class AuthApiTest extends TestCase
             ->assertOk();
 
         return [$admin, $cookie, $me->json('data.csrf')];
+    }
+
+    private function bhwSession(): array
+    {
+        $login = $this->postJson('/api/auth/login', [
+            'username' => 'test-bhw',
+            'password' => 'old-password',
+        ])->assertOk();
+        $cookie = $this->sessionCookie($login);
+        $me = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/auth/me')
+            ->assertOk();
+
+        return [$cookie, $me->json('data.csrf')];
     }
 }

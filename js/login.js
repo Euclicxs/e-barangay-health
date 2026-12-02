@@ -1,8 +1,7 @@
 /**
  * LOGIN
- * Authenticates against the PHP API. The server owns the session; on success
- * we only decide which page to open. Forced password changes are completed
- * before any protected page is loaded.
+ * Authenticates BHWs against both APIs and admins against Laravel. Each
+ * server owns its session; forced password changes happen before redirect.
  */
 document.addEventListener('DOMContentLoaded', () => {
   const adminModal = document.getElementById('adminModal');
@@ -11,12 +10,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const loginForm = document.getElementById('loginForm');
   const adminLoginForm = document.getElementById('adminLoginForm');
 
-  function api() {
-    return window.ApiClient || null;
+  function api(client) {
+    return client || window.ApiClient || null;
   }
 
-  function errorText(err) {
-    return api() ? api().errorMessage(err) : (err && err.message) || 'Login failed.';
+  function errorText(err, client) {
+    const clientApi = api(client);
+    return clientApi ? clientApi.errorMessage(err) : (err && err.message) || 'Login failed.';
   }
 
   function setBusy(form, busy) {
@@ -29,7 +29,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function promptNewPassword(currentPassword) {
+  async function promptNewPassword(currentPassword, client) {
+    const clientApi = api(client);
     const next = window.prompt(
       'This account must set a new password before continuing.\n\nEnter a new password (at least 8 characters):'
     );
@@ -45,35 +46,54 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // /auth/me is reachable while the forced-change flag is set and returns
     // the CSRF token required for the password update.
-    const me = await api().get('/auth/me');
-    api().setCsrfToken(me && me.csrf);
-    await api().post('/auth/change-password', {
+    const me = await clientApi.get('/auth/me');
+    clientApi.setCsrfToken(me && me.csrf);
+    await clientApi.post('/auth/change-password', {
       current_password: currentPassword,
       new_password: next,
     });
     return true;
   }
 
-  async function login(username, password) {
-    const user = await api().post('/auth/login', { username, password });
+  async function logout(client) {
+    const clientApi = api(client);
+    try {
+      const me = await clientApi.get('/auth/me');
+      clientApi.setCsrfToken(me && me.csrf);
+      await clientApi.post('/auth/logout', {});
+    } catch (err) {
+      if (!err || err.status !== 401) throw err;
+    }
+  }
+
+  async function logoutAll(clients) {
+    const uniqueClients = Array.from(new Set(clients.filter(Boolean)));
+    const results = await Promise.allSettled(uniqueClients.map(logout));
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+
+  async function login(username, password, client, deferPasswordChange) {
+    const clientApi = api(client);
+    const user = await clientApi.post('/auth/login', { username, password });
     if (!user) {
       throw new Error('The server did not return a user.');
     }
-    if (user.mustChangePassword) {
-      const changed = await promptNewPassword(password);
+    if (user.mustChangePassword && !deferPasswordChange) {
+      const changed = await promptNewPassword(password, clientApi);
       if (!changed) {
-        await api().post('/auth/logout', {});
+        await logout(clientApi);
         return null;
       }
     }
     return user;
   }
 
-  async function redirectFor(user) {
+  async function redirectFor(user, client) {
     if (!user) {
       throw new Error('The server did not return a user.');
     }
-    const me = await api().get('/auth/me');
+    const me = await api(client).get('/auth/me');
     const serverUser = me && me.user;
     if (!serverUser || serverUser.id !== user.id) {
       throw new Error('The login session could not be verified. Please log in again.');
@@ -111,7 +131,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (loginForm) {
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!api()) {
+      const legacyApi = api();
+      if (!legacyApi) {
         window.alert('The API client failed to load. Please refresh the page.');
         return;
       }
@@ -123,19 +144,66 @@ document.addEventListener('DOMContentLoaded', () => {
 
       setBusy(loginForm, true);
       try {
-        const user = await login(username, password);
+        const user = await login(username, password, legacyApi, true);
         if (!user) {
           loginForm.reset();
           return;
         }
         if (user.role === 'admin') {
-          // The main form is for BHWs; send admins to the admin panel.
-          await redirectFor(user);
+          const adminApi = window.LaravelApiClient;
+          if (!adminApi) {
+            await logout(legacyApi);
+            throw new Error('The Laravel API client failed to load. Please refresh the page.');
+          }
+          await logout(legacyApi);
+          const adminUser = await login(username, password, adminApi);
+          if (!adminUser) {
+            loginForm.reset();
+            return;
+          }
+          if (adminUser.role !== 'admin') {
+            await logout(adminApi);
+            throw new Error('This account is not an administrator.');
+          }
+          await redirectFor(adminUser, adminApi);
           return;
         }
-        await redirectFor(user);
+
+        const laravelApi = window.LaravelApiClient;
+        if (!laravelApi) {
+          await logout(legacyApi);
+          throw new Error('The Laravel API client failed to load. Please refresh the page.');
+        }
+
+        let laravelUser;
+        try {
+          laravelUser = await login(username, password, laravelApi, true);
+        } catch (err) {
+          await logout(legacyApi);
+          throw err;
+        }
+
+        if (laravelUser.role !== 'bhw' || laravelUser.id !== user.id) {
+          await logoutAll([legacyApi, laravelApi]);
+          throw new Error('The legacy and Laravel accounts do not match. Please contact an administrator.');
+        }
+
+        if (user.mustChangePassword || laravelUser.mustChangePassword) {
+          try {
+            const changed = await promptNewPassword(password, legacyApi);
+            if (!changed) {
+              await logoutAll([legacyApi, laravelApi]);
+              loginForm.reset();
+              return;
+            }
+          } catch (err) {
+            await logoutAll([legacyApi, laravelApi]);
+            throw err;
+          }
+        }
+        await redirectFor(user, legacyApi);
       } catch (err) {
-        window.alert(errorText(err));
+        window.alert(errorText(err, legacyApi));
         loginForm.reset();
       } finally {
         setBusy(loginForm, false);
@@ -147,7 +215,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (adminLoginForm) {
     adminLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!api()) {
+      const adminApi = window.LaravelApiClient;
+      if (!adminApi) {
         window.alert('The API client failed to load. Please refresh the page.');
         return;
       }
@@ -157,22 +226,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
       setBusy(adminLoginForm, true);
       try {
-        const user = await login(adminUsername, adminPassword);
+        const user = await login(adminUsername, adminPassword, adminApi);
         if (!user) {
           adminLoginForm.reset();
           return;
         }
         if (user.role !== 'admin') {
-          await api().post('/auth/logout', {});
+          await logout(adminApi);
           window.alert('This account is not an administrator.');
           adminLoginForm.reset();
           return;
         }
         closeAdminModal();
         adminLoginForm.reset();
-        await redirectFor(user);
+        await redirectFor(user, adminApi);
       } catch (err) {
-        window.alert(errorText(err));
+        window.alert(errorText(err, adminApi));
         adminLoginForm.reset();
       } finally {
         setBusy(adminLoginForm, false);

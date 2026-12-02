@@ -188,6 +188,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     return window.ApiClient || null;
   }
 
+  function biteApi() {
+    return window.LaravelApiClient || null;
+  }
+
   function purokIdFor(key) {
     if (typeof purokData === 'undefined' || !purokData[key]) return null;
     return purokData[key].id || null;
@@ -585,8 +589,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (encodeBiteForm) {
     encodeBiteForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!api()) {
-        window.alert('The API client failed to load. Please refresh the page.');
+      if (!biteApi()) {
+        window.alert('The Laravel API client failed to load. Please refresh the page.');
         return;
       }
 
@@ -631,13 +635,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       try {
-        await api().post('/animal-bite-cases', payload);
+        await biteApi().post('/animal-bite-cases', payload);
         await refreshBiteReferralData();
         closeBiteModal();
         encodeBiteForm.reset();
         window.alert('New animal bite case successfully saved!');
       } catch (err) {
-        window.alert(api().errorMessage(err));
+        window.alert(biteApi().errorMessage(err));
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -663,8 +667,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (encodeReferralForm) {
     encodeReferralForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!api()) {
-        window.alert('The API client failed to load. Please refresh the page.');
+      if (!biteApi()) {
+        window.alert('The Laravel API client failed to load. Please refresh the page.');
         return;
       }
 
@@ -955,13 +959,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       try {
-        await api().put('/animal-bite-cases/' + currentBiteRec.id, payload);
+        await biteApi().put('/animal-bite-cases/' + currentBiteRec.id, payload);
         await refreshBiteReferralData();
         closeUpdateBite();
         currentBiteRec = null;
         window.alert('Animal bite case successfully updated!');
       } catch (err) {
-        window.alert(api().errorMessage(err));
+        window.alert(biteApi().errorMessage(err));
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -974,16 +978,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   const deleteUpdateBiteBtn = document.getElementById('deleteUpdateBiteBtn');
   if (deleteUpdateBiteBtn) {
     deleteUpdateBiteBtn.addEventListener('click', async () => {
-      if (!currentBiteRec || !api()) return;
+      if (!currentBiteRec) return;
+      if (!biteApi()) {
+        window.alert('The Laravel API client failed to load. Please refresh the page.');
+        return;
+      }
       if (!window.confirm('Delete this animal bite record? This action cannot be undone.')) return;
       try {
-        await api().del('/animal-bite-cases/' + currentBiteRec.id);
+        await biteApi().del('/animal-bite-cases/' + currentBiteRec.id);
         await refreshBiteReferralData();
         closeUpdateBite();
         currentBiteRec = null;
         window.alert('Animal bite record deleted successfully.');
       } catch (err) {
-        window.alert(api().errorMessage(err));
+        window.alert(biteApi().errorMessage(err));
       }
     });
   }

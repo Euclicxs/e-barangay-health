@@ -71,7 +71,7 @@ class AuthController extends Controller
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
-        $request->session()->put('csrf', bin2hex(random_bytes(32)));
+        $request->session()->put('csrf', $request->session()->token());
 
         $now = now();
         $sessionHash = hash('sha256', $request->session()->getId());
