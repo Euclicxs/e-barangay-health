@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Wait for the API-backed dataset before rendering anything.
   if (window.AppData && typeof window.AppData.ready === 'function') {
     try {
@@ -44,8 +45,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // BHW accounts are hydrated by data-store.js from the API. The tests load
-  // credentials.js instead, so fall back to that global when it exists.
+  // BHW accounts are hydrated by data-store.js from the API.
   const initialUsers = (typeof BHW_CREDENTIALS !== 'undefined')
     ? BHW_CREDENTIALS
     : (window.BHW_CREDENTIALS || []);
@@ -85,12 +85,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       rows.forEach(row => {
         const tr = document.createElement('tr');
         tr.innerHTML =
-          `<td>${row.created_at || ''}</td>` +
-          `<td>${row.username || 'System'}</td>` +
-          `<td>${row.actor_role || '—'}</td>` +
-          `<td>${row.action || ''}</td>` +
-          `<td>${row.entity_type || ''}</td>` +
-          `<td>${row.record_identifier || (row.entity_id ?? '—')}</td>`;
+          `<td>${escapeHtml(row.created_at || '')}</td>` +
+          `<td>${escapeHtml(row.username || 'System')}</td>` +
+          `<td>${escapeHtml(row.actor_role || '—')}</td>` +
+          `<td>${escapeHtml(row.action || '')}</td>` +
+          `<td>${escapeHtml(row.entity_type || '')}</td>` +
+          `<td>${escapeHtml(row.record_identifier || (row.entity_id ?? '—'))}</td>`;
         tbody.appendChild(tr);
       });
     } catch (err) {
@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (names.length === 0) {
       return '<td class="assigned-puroks-cell"><span class="purok-tag-empty">—</span></td>';
     }
-    return `<td class="assigned-puroks-cell">${names.map(n => `<span class="purok-tag">${n}</span>`).join('')}</td>`;
+    return `<td class="assigned-puroks-cell">${names.map(n => `<span class="purok-tag">${escapeHtml(n)}</span>`).join('')}</td>`;
   }
 
   // Populate the purok checkbox chips inside the Add/Edit user modal
@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     Object.keys(purokData).forEach(key => {
       const name = purokData[key].name;
       const label = document.createElement('label');
-      label.innerHTML = `<input type="checkbox" name="assignedPurok" value="${key}"> Purok ${name}`;
+      label.innerHTML = `<input type="checkbox" name="assignedPurok" value="${escapeHtml(key)}"> Purok ${escapeHtml(name)}`;
       group.appendChild(label);
     });
   }
@@ -235,39 +235,53 @@ document.addEventListener('DOMContentLoaded', async () => {
       const row = document.createElement('tr');
       const lastLoginDate = user.lastLogin ? new Date(user.lastLogin) : null;
       const lastLoginText = lastLoginDate ? formatDate(lastLoginDate) : 'Never';
-      const fullName = user.middleInitial 
-        ? `${user.firstName} ${user.middleInitial}. ${user.lastName}`
-        : `${user.firstName} ${user.lastName}`;
+      const fullName = user.middleInitial
+        ? `${user.firstName || ''} ${user.middleInitial}. ${user.lastName || ''}`
+        : `${user.firstName || ''} ${user.lastName || ''}`;
       const dobText = user.dob ? formatDate(new Date(user.dob)) : 'N/A';
+      const status = String(user.status || '');
+      const userId = escapeHtml(user.id);
       
       row.innerHTML = `
-        <td><strong>${user.id}</strong></td>
-        <td>${fullName}</td>
-        <td>${user.contact}</td>
-        <td>${dobText}</td>
+        <td><strong>${userId}</strong></td>
+        <td>${escapeHtml(fullName)}</td>
+        <td>${escapeHtml(user.contact || '')}</td>
+        <td>${escapeHtml(dobText)}</td>
         ${purokAssignmentsCell(user)}
-        <td><span class="status-badge status-${user.status}">${user.status.charAt(0).toUpperCase() + user.status.slice(1)}</span></td>
-        <td>${lastLoginText}</td>
+        <td><span class="status-badge status-${escapeHtml(status)}">${escapeHtml(status.charAt(0).toUpperCase() + status.slice(1))}</span></td>
+        <td>${escapeHtml(lastLoginText)}</td>
         <td>
           <div class="action-buttons">
-            <button class="btn-action btn-edit" onclick="editUser('${user.id}')">
+            <button class="btn-action btn-edit" data-user-id="${userId}">
               <i class="fa-solid fa-pen"></i> Edit
             </button>
             <button class="btn-action btn-${user.status === 'active' ? 'deactivate' : 'activate'}" 
-                    onclick="toggleUserStatus('${user.id}')">
+                    data-user-id="${userId}">
               <i class="fa-solid fa-${user.status === 'active' ? 'ban' : 'check'}"></i> 
               ${user.status === 'active' ? 'Deactivate' : 'Activate'}
             </button>
-            <button class="btn-action btn-reset" onclick="resetUserPassword('${user.id}')">
+            <button class="btn-action btn-reset" data-user-id="${userId}">
               <i class="fa-solid fa-key"></i> Reset Password
             </button>
-            <button class="btn-action btn-delete" onclick="confirmDeleteUser('${user.id}')">
+            <button class="btn-action btn-delete" data-user-id="${userId}">
               <i class="fa-solid fa-trash"></i> Delete
             </button>
           </div>
         </td>
       `;
       usersTableBody.appendChild(row);
+    });
+  }
+
+  if (usersTableBody) {
+    usersTableBody.addEventListener('click', event => {
+      const button = event.target.closest('button[data-user-id]');
+      if (!button) return;
+      const userId = button.getAttribute('data-user-id');
+      if (button.classList.contains('btn-edit')) window.editUser(userId);
+      else if (button.classList.contains('btn-deactivate') || button.classList.contains('btn-activate')) window.toggleUserStatus(userId);
+      else if (button.classList.contains('btn-reset')) window.resetUserPassword(userId);
+      else if (button.classList.contains('btn-delete')) window.confirmDeleteUser(userId);
     });
   }
 
@@ -280,10 +294,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const timestamp = new Date(login.timestamp);
       
       row.innerHTML = `
-        <td>${formatDateTime(timestamp)}</td>
-        <td><strong>${login.userName}</strong></td>
-        <td>${login.userId}</td>
-        <td><span class="status-badge status-${login.status}">${login.status.charAt(0).toUpperCase() + login.status.slice(1)}</span></td>
+        <td>${escapeHtml(formatDateTime(timestamp))}</td>
+        <td><strong>${escapeHtml(login.userName)}</strong></td>
+        <td>${escapeHtml(login.userId)}</td>
+        <td><span class="status-badge status-${escapeHtml(login.status)}">${escapeHtml(login.status.charAt(0).toUpperCase() + login.status.slice(1))}</span></td>
       `;
       historyTableBody.appendChild(row);
     });
@@ -760,15 +774,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="person-name clickable" data-code="${rec.code || ''}" title="View remaining vaccines/injections">${rec.name}</td>
-        ${isAll ? `<td class="masterlist-purok-col">${purokName}</td>` : ''}
+        <td class="person-name clickable" data-code="${escapeHtml(rec.code || '')}" title="View remaining vaccines/injections">${escapeHtml(rec.name)}</td>
+        ${isAll ? `<td class="masterlist-purok-col">${escapeHtml(purokName)}</td>` : ''}
         <td>${typeTag}</td>
-        <td>${rec.address}</td>
+        <td>${escapeHtml(rec.address || '')}</td>
         <td>${statusPill}</td>
-        <td style="font-size: 12px; color: #64748b;">${nextDate}</td>
+        <td style="font-size: 12px; color: #64748b;">${escapeHtml(nextDate)}</td>
         <td>
           <div class="actions-cell">
-            <button type="button" class="btn-tbl-action person-view-action" data-code="${rec.code || ''}"><i class="fa-solid fa-eye"></i> View</button>
+            <button type="button" class="btn-tbl-action person-view-action" data-code="${escapeHtml(rec.code || '')}"><i class="fa-solid fa-eye"></i> View</button>
           </div>
         </td>
       `;
@@ -844,6 +858,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (value === null || value === undefined) return '—';
     const text = String(value).trim();
     return text === '' ? '—' : text;
+  }
+
+  function slipHtml(value) {
+    return escapeHtml(slipVal(value));
   }
 
   function setSlipText(id, value) {
@@ -988,7 +1006,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function bitePepStatusPill(pepStatus) {
     const s = slipVal(pepStatus);
     const cls = s === 'Complete' ? 'status-green' : (s === 'Due' ? 'status-red' : 'status-yellow');
-    return `<span class="status-pill ${cls}">• ${s}</span>`;
+    return `<span class="status-pill ${cls}">• ${escapeHtml(s)}</span>`;
   }
 
   function referralStatusPill(status) {
@@ -996,13 +1014,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const cls = s === 'Completed' ? 'status-green'
       : (s === 'Rejected' || s === 'Cancelled' ? 'status-red'
       : (s === 'Received' || s === 'Under Follow-up' ? 'status-cyan' : 'status-yellow'));
-    return `<span class="status-pill ${cls}">• ${s}</span>`;
+    return `<span class="status-pill ${cls}">• ${escapeHtml(s)}</span>`;
   }
 
   function categoryPill(category) {
     const s = slipVal(category);
     const isHighRisk = s === 'Category III';
-    return `<span class="cat-pill${isHighRisk ? ' cat-high' : ''}">${s}</span>`;
+    return `<span class="cat-pill${isHighRisk ? ' cat-high' : ''}">${escapeHtml(s)}</span>`;
   }
 
   function renderBiteSection(purokKey) {
@@ -1043,19 +1061,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     bites.forEach(rec => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="person-name"><strong>${rec.name}</strong><br><small style="color:#64748b;">${rec.code}</small></td>
-        <td>${(rec.age !== null && rec.age !== undefined && rec.age !== '') ? `${rec.age} yrs` : '—'} · ${slipVal(rec.sex)}</td>
-        <td>${slipVal(rec.purok)}</td>
-        <td>${slipDateFmt(rec.biteDate)}</td>
-        <td>${slipVal(rec.animal)}</td>
+        <td class="person-name"><strong>${escapeHtml(rec.name)}</strong><br><small style="color:#64748b;">${escapeHtml(rec.code)}</small></td>
+        <td>${escapeHtml((rec.age !== null && rec.age !== undefined && rec.age !== '') ? `${rec.age} yrs` : '—')} · ${slipHtml(rec.sex)}</td>
+        <td>${slipHtml(rec.purok)}</td>
+        <td>${escapeHtml(slipDateFmt(rec.biteDate))}</td>
+        <td>${slipHtml(rec.animal)}</td>
         <td>${categoryPill(rec.category)}</td>
         <td>${rec.rig ? 'Yes' : 'No'}</td>
         <td>${bitePepStatusPill(rec.pepStatus)}</td>
-        <td style="font-size: 12px; color: #64748b;">${slipDateFmt(rec.nextPepDate)}</td>
-        <td>${slipVal(rec.referredTo)}</td>
+        <td style="font-size: 12px; color: #64748b;">${escapeHtml(slipDateFmt(rec.nextPepDate))}</td>
+        <td>${slipHtml(rec.referredTo)}</td>
         <td>
           <div class="actions-cell">
-            <button type="button" class="btn-tbl-action btn-tbl-slip" data-code="${rec.code}"><i class="fa-solid fa-id-card"></i> View Slip</button>
+            <button type="button" class="btn-tbl-action btn-tbl-slip" data-code="${escapeHtml(rec.code)}"><i class="fa-solid fa-id-card"></i> View Slip</button>
           </div>
         </td>
       `;
@@ -1073,13 +1091,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     referrals.forEach(rec => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="person-name"><strong>${rec.name}</strong><br><small style="color:#64748b;">${rec.code}</small></td>
-        <td>${slipVal(rec.patientType)}</td>
-        <td>${slipVal(rec.purok)}</td>
-        <td>${slipVal(rec.referredBy)}</td>
-        <td>${slipDateFmt(rec.referDate)}</td>
-        <td>${slipVal(rec.referredTo)}</td>
-        <td>${slipVal(rec.reason)}</td>
+        <td class="person-name"><strong>${escapeHtml(rec.name)}</strong><br><small style="color:#64748b;">${escapeHtml(rec.code)}</small></td>
+        <td>${slipHtml(rec.patientType)}</td>
+        <td>${slipHtml(rec.purok)}</td>
+        <td>${slipHtml(rec.referredBy)}</td>
+        <td>${escapeHtml(slipDateFmt(rec.referDate))}</td>
+        <td>${slipHtml(rec.referredTo)}</td>
+        <td>${slipHtml(rec.reason)}</td>
         <td>${referralStatusPill(rec.referralStatus)}</td>
       `;
       refTbody.appendChild(tr);
@@ -1102,7 +1120,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const biteSectionPicker = document.getElementById('biteSectionPurokFilter');
   if (biteSectionPicker) {
     biteSectionPicker.innerHTML = '<option value="all">All Puroks</option>' +
-      Object.keys(purokData).map(k => `<option value="${k}">${purokData[k].name}</option>`).join('');
+      Object.keys(purokData).map(k => `<option value="${escapeHtml(k)}">${escapeHtml(purokData[k].name)}</option>`).join('');
     biteSectionPicker.addEventListener('change', function() {
       renderBiteSection(this.value);
     });
@@ -1388,16 +1406,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     container.innerHTML = vaccineStats.map(vax => {
       const barColor = coverageBarClass(vax.pct);
       return `
-        <div class="coverage-card" data-cover="${vax.name}" title="View who received ${vax.name}">
+        <div class="coverage-card" data-cover="${escapeHtml(vax.name)}" title="View who received ${escapeHtml(vax.name)}">
           <div class="coverage-card-head">
-            <span class="coverage-code">${vax.name}</span>
-            <span class="coverage-pct text-${barColor}">${vax.pct}%</span>
+            <span class="coverage-code">${escapeHtml(vax.name)}</span>
+            <span class="coverage-pct text-${barColor}">${escapeHtml(vax.pct)}%</span>
           </div>
           <div class="coverage-stats">
-            <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${vax.covered}</strong> covered</span>
-            <span class="${vax.missing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${vax.missing}</strong> missing</span>
+            <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${escapeHtml(vax.covered)}</strong> covered</span>
+            <span class="${vax.missing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${escapeHtml(vax.missing)}</strong> missing</span>
           </div>
-          <div class="progress-bg"><div class="progress-bar ${barColor}" style="width: ${vax.pct}%;"></div></div>
+          <div class="progress-bg"><div class="progress-bar ${barColor}" style="width: ${escapeHtml(vax.pct)}%;"></div></div>
         </div>
       `;
     }).join('');
@@ -1419,14 +1437,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       return `
         <div class="coverage-card" data-cover="tt-${t.dose}" title="View who reached TT ${t.dose}">
           <div class="coverage-card-head">
-            <span class="coverage-code">TT ${t.dose}</span>
-            <span class="coverage-pct text-${barColor}">${t.pct}%</span>
+            <span class="coverage-code">TT ${escapeHtml(t.dose)}</span>
+            <span class="coverage-pct text-${barColor}">${escapeHtml(t.pct)}%</span>
           </div>
           <div class="coverage-stats">
-            <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${t.reached}</strong> reached</span>
-            <span class="${t.missing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${t.missing}</strong> not yet</span>
+            <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${escapeHtml(t.reached)}</strong> reached</span>
+            <span class="${t.missing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${escapeHtml(t.missing)}</strong> not yet</span>
           </div>
-          <div class="progress-bg"><div class="progress-bar ${barColor}" style="width: ${t.pct}%;"></div></div>
+          <div class="progress-bg"><div class="progress-bar ${barColor}" style="width: ${escapeHtml(t.pct)}%;"></div></div>
         </div>
       `;
     });
@@ -1436,13 +1454,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="coverage-card" data-cover="iron" title="View mothers on iron supplementation">
         <div class="coverage-card-head">
           <span class="coverage-code">IRON</span>
-          <span class="coverage-pct text-${ironBar}">${mc.ironPct}%</span>
+          <span class="coverage-pct text-${ironBar}">${escapeHtml(mc.ironPct)}%</span>
         </div>
         <div class="coverage-stats">
-          <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${mc.ironCount}</strong> on iron</span>
-          <span class="${mc.ironMissing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${mc.ironMissing}</strong> not taking</span>
+          <span class="pos"><i class="fa-solid fa-circle-check"></i> <strong>${escapeHtml(mc.ironCount)}</strong> on iron</span>
+          <span class="${mc.ironMissing > 0 ? 'neg' : 'pos'}"><i class="fa-solid fa-circle-xmark"></i> <strong>${escapeHtml(mc.ironMissing)}</strong> not taking</span>
         </div>
-        <div class="progress-bg"><div class="progress-bar ${ironBar}" style="width: ${mc.ironPct}%;"></div></div>
+        <div class="progress-bg"><div class="progress-bar ${ironBar}" style="width: ${escapeHtml(mc.ironPct)}%;"></div></div>
       </div>
     `);
 
@@ -1450,13 +1468,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="coverage-card" data-cover="bp" title="View mothers with elevated blood pressure">
         <div class="coverage-card-head">
           <span class="coverage-code">HIGH BP</span>
-          <span class="coverage-pct text-${mc.bpCount > 0 ? 'red' : 'green'}">${mc.bpPct}%</span>
+          <span class="coverage-pct text-${mc.bpCount > 0 ? 'red' : 'green'}">${escapeHtml(mc.bpPct)}%</span>
         </div>
         <div class="coverage-stats">
-          <span class="${mc.bpCount > 0 ? 'neg' : 'pos'}"><i class="fa-solid ${mc.bpCount > 0 ? 'fa-circle-xmark' : 'fa-circle-check'}"></i> <strong>${mc.bpCount}</strong> elevated</span>
+          <span class="${mc.bpCount > 0 ? 'neg' : 'pos'}"><i class="fa-solid ${mc.bpCount > 0 ? 'fa-circle-xmark' : 'fa-circle-check'}"></i> <strong>${escapeHtml(mc.bpCount)}</strong> elevated</span>
           <span class="${mc.bpCount > 0 ? 'neg' : 'pos'}">${mc.bpCount === 0 ? '<strong>0</strong> at risk' : 'monitor closely'}</span>
         </div>
-        <div class="progress-bg"><div class="progress-bar red" style="width: ${mc.bpPct}%;"></div></div>
+        <div class="progress-bg"><div class="progress-bar red" style="width: ${escapeHtml(mc.bpPct)}%;"></div></div>
       </div>
     `);
 
@@ -1566,12 +1584,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><strong>${purokData[key].name}</strong></td>
-        <td>${children.length}</td>
-        <td>${mothers.length}</td>
-        <td class="${rangeRateClass(tt5Pct)}">${tt5Pct}%</td>
-        <td class="${rangeRateClass(ironPct)}">${ironPct}%</td>
-        <td><span class="status-pill status-${bpCount > 0 ? 'red' : 'green'}">${bpCount}</span></td>
+        <td><strong>${escapeHtml(purokData[key].name)}</strong></td>
+        <td>${escapeHtml(children.length)}</td>
+        <td>${escapeHtml(mothers.length)}</td>
+        <td class="${rangeRateClass(tt5Pct)}">${escapeHtml(tt5Pct)}%</td>
+        <td class="${rangeRateClass(ironPct)}">${escapeHtml(ironPct)}%</td>
+        <td><span class="status-pill status-${bpCount > 0 ? 'red' : 'green'}">${escapeHtml(bpCount)}</span></td>
       `;
       tbody.appendChild(tr);
     });
@@ -1588,7 +1606,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const addLi = (listEl, icon, text) => {
       const li = document.createElement('li');
-      li.innerHTML = `<i class="fa-solid ${icon}"></i><span>${text}</span>`;
+      li.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(text)}</span>`;
       listEl.appendChild(li);
     };
 
@@ -1688,7 +1706,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function buildCoverageNameList(items) {
     if (!items.length) return '<li class="coverage-list-empty">No one in this group</li>';
     return items.map(item =>
-      `<li data-code="${item.code || ''}"><i class="fa-solid fa-circle"></i><strong class="name-link" title="View remaining vaccines/injections">${item.name}</strong><span>Purok ${item.purok}</span></li>`
+      `<li data-code="${escapeHtml(item.code || '')}"><i class="fa-solid fa-circle"></i><strong class="name-link" title="View remaining vaccines/injections">${escapeHtml(item.name)}</strong><span>Purok ${escapeHtml(item.purok)}</span></li>`
     ).join('');
   }
 
@@ -1752,10 +1770,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="detail-banner ${missed ? 'warn' : 'success'}">
           <i class="fa-solid ${missed ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
           <span>${missed
-            ? `${rec.pepStatus} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
-            : `${rec.pepStatus} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${had.length}/4 doses given).`}</span>
+            ? `${escapeHtml(rec.pepStatus)} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
+            : `${escapeHtml(rec.pepStatus)} — anti-rabies PEP ${rec.pepStatus === 'Complete' ? 'series completed' : 'course in schedule'} (${had.length}/4 doses given).`}</span>
         </div>
-        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
+        <div class="detail-summary">${escapeHtml(rec.category || 'Category I')} · ${escapeHtml(rec.animal || '—')} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
         <div class="chips-label">PEP schedule received:</div>
         <div class="chip-row">
           ${pepLabels.map(label => {
@@ -1772,40 +1790,40 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
             <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
             <span class="detail-label">Referred To</span>
-            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
+            <span class="detail-status">${escapeHtml(rec.referredTo || 'Not referred')}</span>
           </div>
           <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
             <i class="fa-solid fa-calendar-days"></i>
             <span class="detail-label">Next PEP Dose</span>
-            <span class="detail-status">${rec.nextPepDate ? String(rec.nextPepDate) : '—'}</span>
+            <span class="detail-status">${escapeHtml(rec.nextPepDate ? String(rec.nextPepDate) : '—')}</span>
           </div>
         </div>
         <div class="detail-summary" style="font-size:11px; color:#64748b;">
-          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
+          <i class="fa-solid fa-user-shield"></i> Encoded by ${escapeHtml(rec.referredBy || '—')} · Wound care: ${escapeHtml(rec.woundCare || '—')}
         </div>
       `;
     } else if (isReferral) {
       html = `
         <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
           <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
-          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+          <span>Referral is <strong>${escapeHtml(rec.referralStatus)}</strong> — ${escapeHtml(rec.reason || 'see referral details')}.</span>
         </div>
-        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-summary">${escapeHtml(rec.patientType || 'General')} patient · referred by <strong>${escapeHtml(rec.referredBy || '—')}</strong></div>
         <div class="detail-grid">
           <div class="detail-row ok">
             <i class="fa-solid fa-hospital"></i>
             <span class="detail-label">Facility</span>
-            <span class="detail-status">${rec.referredTo || '—'}</span>
+            <span class="detail-status">${escapeHtml(rec.referredTo || '—')}</span>
           </div>
           <div class="detail-row ok">
             <i class="fa-solid fa-calendar-days"></i>
             <span class="detail-label">Refer Date</span>
-            <span class="detail-status">${rec.referDate ? String(rec.referDate) : '—'}</span>
+            <span class="detail-status">${escapeHtml(rec.referDate ? String(rec.referDate) : '—')}</span>
           </div>
           <div class="detail-row ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'miss' : 'ok'}">
             <i class="fa-solid ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
             <span class="detail-label">Referral Status</span>
-            <span class="detail-status">${rec.referralStatus}</span>
+            <span class="detail-status">${escapeHtml(rec.referralStatus)}</span>
           </div>
         </div>
       `;
@@ -2242,7 +2260,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // BHW workload recommendations (derived from live purok assignments)
     const bhwWorkload = {};
-    (typeof BHW_CREDENTIALS !== 'undefined' ? BHW_CREDENTIALS : []).forEach(user => {
+    (window.BHW_CREDENTIALS || []).forEach(user => {
       if (user.status !== 'active' || !Array.isArray(user.assignedPuroks) || user.assignedPuroks.length === 0) return;
 
       const name = user.middleInitial
@@ -2300,8 +2318,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="priority-item">
           <div class="priority-rank">${idx + 1}</div>
           <div class="priority-info">
-            <strong>Purok ${purok.name}</strong>
-            <span>${purok.total} records — ${purok.overdue} overdue, ${purok.due} due, ${purok.completed} completed</span>
+            <strong>Purok ${escapeHtml(purok.name)}</strong>
+            <span>${escapeHtml(purok.total)} records — ${escapeHtml(purok.overdue)} overdue, ${escapeHtml(purok.due)} due, ${escapeHtml(purok.completed)} completed</span>
           </div>
           <span class="status-pill status-${priorityColor}">${priorityLevel} Priority</span>
         </div>
@@ -2337,8 +2355,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       container.innerHTML += `
         <div class="recommendation-item" style="background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;">
           <div style="display: flex; align-items: flex-start; gap: 12px;">
-            <i class="fa-solid ${rec.icon}" style="color: ${iconColor}; font-size: 18px; margin-top: 2px;"></i>
-            <p style="font-size: 14px; line-height: 1.5; margin: 0;">${rec.text}</p>
+            <i class="fa-solid ${escapeHtml(rec.icon)}" style="color: ${iconColor}; font-size: 18px; margin-top: 2px;"></i>
+            <p style="font-size: 14px; line-height: 1.5; margin: 0;">${escapeHtml(rec.text)}</p>
           </div>
         </div>
       `;
@@ -2367,12 +2385,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const row = document.createElement('tr');
       row.innerHTML = `
-        <td><strong>${name}</strong></td>
-        <td>${puroks}</td>
-        <td>${w.total}</td>
-        <td><span class="status-pill status-${w.overdue > 0 ? 'red' : 'green'}">${w.overdue}</span></td>
-        <td><span class="status-pill status-${w.due > 0 ? 'yellow' : 'green'}">${w.due}</span></td>
-        <td><span class="status-pill status-${statusClass}">${workloadStatus}</span></td>
+        <td><strong>${escapeHtml(name)}</strong></td>
+        <td>${escapeHtml(puroks)}</td>
+        <td>${escapeHtml(w.total)}</td>
+        <td><span class="status-pill status-${w.overdue > 0 ? 'red' : 'green'}">${escapeHtml(w.overdue)}</span></td>
+        <td><span class="status-pill status-${w.due > 0 ? 'yellow' : 'green'}">${escapeHtml(w.due)}</span></td>
+        <td><span class="status-pill status-${statusClass}">${escapeHtml(workloadStatus)}</span></td>
       `;
       tbody.appendChild(row);
     });

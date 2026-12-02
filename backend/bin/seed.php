@@ -2,25 +2,23 @@
 declare(strict_types=1);
 
 /**
- * Seeds MariaDB from the exported legacy fixtures.
- * Idempotent: truncates all data tables (not schema_migrations) before seeding.
+ * Seeds MariaDB from the exported legacy health-record fixture.
+ * Seeding is allowed only when all application tables are empty.
  *
- * Usage: C:\xampp\php\php.exe backend\bin\seed.php
+ * Set EBH_INITIAL_ADMIN_PASSWORD to a strong one-time password before running.
  */
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $dataDir = dirname(__DIR__) . '/data';
 $fixtureFile = $dataDir . '/purok_data.json';
-$credsFile = $dataDir . '/credentials.json';
 
-if (!is_file($fixtureFile) || !is_file($credsFile)) {
-    fwrite(STDERR, "Missing fixture files. Run: node scripts/export-fixture.js\n");
+if (!is_file($fixtureFile)) {
+    fwrite(STDERR, "Missing health-record fixture. Run: node scripts/export-fixture.js\n");
     exit(1);
 }
 
 $fixture = json_decode(file_get_contents($fixtureFile), true);
-$creds = json_decode(file_get_contents($credsFile), true);
 $puroks = $fixture['puroks'] ?? [];
 
 $pdo = Database::pdo();
@@ -31,15 +29,29 @@ $tables = [
     'children', 'maternal_records', 'animal_bite_cases', 'referrals', 'patients',
     'bhw_puroks', 'user_sessions', 'login_attempts', 'audit_logs', 'users', 'puroks',
 ];
-$pdo->exec('SET FOREIGN_KEY_CHECKS=0');
-foreach ($tables as $table) {
-    $pdo->exec("TRUNCATE TABLE `$table`");
+$adminPassword = getenv('EBH_INITIAL_ADMIN_PASSWORD');
+if ($adminPassword === false || strlen($adminPassword) < 12) {
+    fwrite(STDERR, "Set EBH_INITIAL_ADMIN_PASSWORD to a one-time password with at least 12 characters.\n");
+    exit(1);
 }
-$pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+$adminUsername = getenv('EBH_INITIAL_ADMIN_USERNAME') ?: 'admin';
+if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/', $adminUsername)) {
+    fwrite(STDERR, "EBH_INITIAL_ADMIN_USERNAME must be 3-64 letters, numbers, dots, underscores, or hyphens.\n");
+    exit(1);
+}
 
 $pdo->beginTransaction();
 
 try {
+    foreach ($tables as $table) {
+        $count = (int) $pdo->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
+        if ($count > 0) {
+            throw new RuntimeException(
+                "Refusing to seed a non-empty database. No data was changed. Existing rows found in `$table`."
+            );
+        }
+    }
+
     // ---- Puroks -----------------------------------------------------------
     $purokIds = [];
     $insPurok = $pdo->prepare(
@@ -51,15 +63,14 @@ try {
     }
 
     // ---- Users ------------------------------------------------------------
-    $admin = $creds['admin'];
     $insUser = $pdo->prepare(
         'INSERT INTO users (username, password_hash, role, first_name, middle_initial, last_name,
                             contact, dob, status, must_change_password)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $insUser->execute([
-        $admin['username'],
-        password_hash($admin['password'], PASSWORD_ARGON2ID),
+        $adminUsername,
+        password_hash($adminPassword, PASSWORD_ARGON2ID),
         'admin',
         'System',
         null,
@@ -72,36 +83,6 @@ try {
     $adminId = (int) $pdo->lastInsertId();
 
     $userIdsByName = [];
-    $bhwIds = [];
-    $insAssign = $pdo->prepare('INSERT INTO bhw_puroks (bhw_id, purok_id) VALUES (?, ?)');
-    foreach ($creds['bhws'] as $bhw) {
-        $insUser->execute([
-            strtolower($bhw['id']),
-            password_hash($bhw['password'], PASSWORD_ARGON2ID),
-            'bhw',
-            $bhw['firstName'],
-            $bhw['middleInitial'] ?? null,
-            $bhw['lastName'],
-            $bhw['contact'] ?? null,
-            $bhw['dob'] ?? null,
-            $bhw['status'] ?? 'active',
-            1,
-        ]);
-        $uid = (int) $pdo->lastInsertId();
-        $bhwIds[$bhw['id']] = $uid;
-        $display = trim(
-            $bhw['firstName'] . ' ' .
-            (!empty($bhw['middleInitial']) ? $bhw['middleInitial'] . '. ' : '') .
-            $bhw['lastName']
-        );
-        $userIdsByName[$display] = $uid;
-        $userIdsByName[strtolower($display)] = $uid;
-        foreach ($bhw['assignedPuroks'] ?? [] as $purokKey) {
-            if (isset($purokIds[$purokKey])) {
-                $insAssign->execute([$uid, $purokIds[$purokKey]]);
-            }
-        }
-    }
 
     // ---- Patient + clinical records --------------------------------------
     $insPatient = $pdo->prepare(
@@ -317,19 +298,13 @@ try {
 
     echo "Seed complete.\n";
     echo "  puroks:        " . count($purokIds) . "\n";
-    echo "  users:         " . (1 + count($creds['bhws'])) . "\n";
+    echo "  users:         1 (initial admin; create BHW accounts in the admin dashboard)\n";
     echo "  patients:      " . count($patientByCode) . "\n";
     echo "  guardian links: $guardianLinks (purok mismatches: $purokMismatches)\n";
 } catch (Throwable $e) {
     $pdo->rollBack();
     fwrite(STDERR, 'Seed failed: ' . $e->getMessage() . PHP_EOL);
     exit(1);
-}
-
-// Plaintext credentials are no longer needed after hashing.
-if (is_file($credsFile)) {
-    @unlink($credsFile);
-    echo "Removed backend/data/credentials.json (passwords hashed with Argon2id).\n";
 }
 
 function parseBp(?string $bp): array

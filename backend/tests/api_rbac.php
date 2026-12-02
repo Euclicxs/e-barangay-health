@@ -8,7 +8,7 @@ $base = testBase();
 
 $admin = new ApiClient($base);
 $admin->login('admin', adminPasswords());
-$admin->ensureReady('Admin@12345');
+$admin->ensureReady(testNewPassword());
 [$status, $puroks] = $admin->request('GET', '/puroks');
 $byKey = [];
 foreach ($puroks['data'] ?? [] as $p) {
@@ -17,11 +17,11 @@ foreach ($puroks['data'] ?? [] as $p) {
 $t->check('admin sees all 14 puroks', count($byKey) === 14, 'count=' . count($byKey));
 
 $bhw1 = new ApiClient($base);
-$bhw1->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$bhw1->ensureReady('Bhw001@12345');
+$bhw1->login('bhw001', bhwPasswords('bhw001'));
+$bhw1->ensureReady(testNewPassword());
 $bhw2 = new ApiClient($base);
-$bhw2->login('bhw002', bhwPasswords('bhw002', 'flora'));
-$bhw2->ensureReady('Bhw002@12345');
+$bhw2->login('bhw002', bhwPasswords('bhw002'));
+$bhw2->ensureReady(testNewPassword());
 
 // BHW 1 assigned to panaghiusa + mauswagon.
 [$status, $boot1] = $bhw1->request('GET', '/bootstrap');

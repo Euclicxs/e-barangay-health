@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Wait for the API-backed dataset before rendering anything.
   if (window.AppData && typeof window.AppData.ready === 'function') {
     try {
@@ -314,7 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const modalTitle = modal.querySelector('.modal-header p');
       if (modalTitle) {
-        modalTitle.innerHTML = `<strong>${rec.name || ''}</strong>`;
+        modalTitle.innerHTML = `<strong>${escapeHtml(rec.name || '')}</strong>`;
       }
 
       const setValue = (id, value) => {
@@ -582,7 +583,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     nameCell.appendChild(nameCode);
 
     const ageCell = document.createElement('td');
-    ageCell.innerHTML = `${computeAgeLabel(rec.birthDate)}<br><span class="${rec.sex === 'Female' ? 'text-female' : 'text-male'}">${rec.sex}</span>`;
+    ageCell.innerHTML = `${escapeHtml(computeAgeLabel(rec.birthDate))}<br><span class="${rec.sex === 'Female' ? 'text-female' : 'text-male'}">${escapeHtml(rec.sex)}</span>`;
 
     const purokCell = document.createElement('td');
     purokCell.textContent = purok;
@@ -594,7 +595,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tempCell = document.createElement('td');
     tempCell.textContent = String(rec.temp);
     const rrCell = document.createElement('td');
-    rrCell.innerHTML = `<span class="text-cyan font-bold">${String(rec.rr)}</span>`;
+    rrCell.innerHTML = `<span class="text-cyan font-bold">${escapeHtml(rec.rr)}</span>`;
 
     const vaxCodes = typeof VACCINES !== 'undefined' ? VACCINES : Object.keys(childVaxColumnMap);
     const vaxCells = vaxCodes.map(vCode => {
@@ -605,10 +606,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     const muacCell = document.createElement('td');
-    muacCell.innerHTML = `<strong>${String(rec.muac)}</strong>`;
+    muacCell.innerHTML = `<strong>${escapeHtml(rec.muac)}</strong>`;
 
     const statusCell = document.createElement('td');
-    statusCell.innerHTML = `<span class="status-pill ${childStatusClass[status] || 'status-yellow'}">&bull; ${status}</span>`;
+    statusCell.innerHTML = `<span class="status-pill ${childStatusClass[status] || 'status-yellow'}">&bull; ${escapeHtml(status)}</span>`;
 
     const actionCell = document.createElement('td');
     actionCell.innerHTML = '<button class="btn-sm btn-outline update-btn">Update</button> <button class="btn-sm btn-subtle view-btn">View</button>';
@@ -760,9 +761,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notYet = total - covered;
       const pct = Math.round((covered / total) * 100);
       return `
-        <div class="coverage-card" data-cover="${code}" title="View who is vaccinated for ${code}">
+        <div class="coverage-card" data-cover="${escapeHtml(code)}" title="View who is vaccinated for ${escapeHtml(code)}">
           <div class="coverage-card-head">
-            <span class="coverage-code">${code}</span>
+            <span class="coverage-code">${escapeHtml(code)}</span>
             <span class="coverage-pct text-${coverageBarClass(pct)}">${pct}%</span>
           </div>
           <div class="coverage-stats">
@@ -781,7 +782,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function buildCoverageNameList(items) {
     if (!items.length) return '<li class="coverage-list-empty">No one in this group</li>';
     return items.map(item =>
-      `<li data-code="${item.rec.code || ''}"><i class="fa-solid fa-circle"></i><strong class="clickable-name" data-code="${item.rec.code || ''}" title="View remaining vaccines/injections">${item.rec.name}</strong><span>Purok ${item.purok}</span></li>`
+      `<li data-code="${escapeHtml(item.rec.code || '')}"><i class="fa-solid fa-circle"></i><strong class="clickable-name" data-code="${escapeHtml(item.rec.code || '')}" title="View remaining vaccines/injections">${escapeHtml(item.rec.name)}</strong><span>Purok ${escapeHtml(item.purok)}</span></li>`
     ).join('');
   }
 
@@ -897,14 +898,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             return `
               <div class="detail-row ${has ? 'ok' : 'miss'}">
                 <i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-                <span class="detail-label">${v}</span>
+                <span class="detail-label">${escapeHtml(v)}</span>
                 <span class="detail-status">${has ? 'Received' : 'Missing'}</span>
               </div>`;
           }).join('')}
         </div>
         ${missingNames.length ? `
           <div class="chips-label">Not yet vaccinated:</div>
-          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${n}</span>`).join('')}</div>
+          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${escapeHtml(n)}</span>`).join('')}</div>
         ` : ''}
       `;
     } else {
@@ -945,7 +946,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="detail-row ${bpClass}">
             <i class="fa-solid ${!bpReading ? 'fa-circle-info' : (bpHigh ? 'fa-circle-exclamation' : 'fa-circle-check')}"></i>
             <span class="detail-label">Blood Pressure</span>
-            <span class="detail-status">${bpReading ? `${bpReading} — ${bpStatus}` : bpStatus}</span>
+            <span class="detail-status">${bpReading ? `${escapeHtml(bpReading)} — ${bpStatus}` : bpStatus}</span>
           </div>
         </div>
         ${missingTt > 0 ? `

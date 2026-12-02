@@ -92,6 +92,7 @@ async function buildHarness() {
 
   const context = vm.createContext(window);
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/purok-data.js'), 'utf8')).runInContext(context);
+  new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf8')).runInContext(context);
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/reports.js'), 'utf8')).runInContext(context);
   await domReady;
   await new Promise((resolve) => setTimeout(resolve, 0));

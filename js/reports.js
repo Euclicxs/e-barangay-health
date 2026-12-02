@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Wait for the API-backed dataset before rendering anything.
   if (window.AppData && typeof window.AppData.ready === 'function') {
     try {
@@ -675,7 +676,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           ['referrals', totals.referrals],
           ['current overdue records (all dates)', totals.overdue_records],
         ].map(([label, value]) =>
-          `<div class="report-card"><div class="report-card-header"><div><h3>${String(value ?? 0)}</h3><p>${label}</p></div></div></div>`
+          `<div class="report-card"><div class="report-card-header"><div><h3>${escapeHtml(value ?? 0)}</h3><p>${escapeHtml(label)}</p></div></div></div>`
         ).join('');
       }
 
@@ -694,7 +695,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const average = active
           ? Math.round(bhwRows.reduce((sum, row) => sum + Number(row.workload_score || 0), 0) / active)
           : 0;
-        bhwStats.innerHTML = `<p>Active BHWs: <strong>${active}</strong></p><p>Current average workload score: <strong>${average}</strong></p>`;
+        bhwStats.innerHTML = `<p>Active BHWs: <strong>${escapeHtml(active)}</strong></p><p>Current average workload score: <strong>${escapeHtml(average)}</strong></p>`;
       }
 
       const purokLabels = (puroks.puroks || []).map(r => r.name);
@@ -711,14 +712,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         const labels = ['Completed', 'Due', 'Overdue', 'Scheduled'];
         legend.innerHTML = labels.map((label, index) => {
           const value = [imm.completed || 0, imm.due || 0, imm.overdue || 0, imm.scheduled || 0][index];
-          return `<span>${label} <strong>${value}</strong></span>`;
+          return `<span>${escapeHtml(label)} <strong>${escapeHtml(value)}</strong></span>`;
         }).join('');
       }
       const coverageStats = document.getElementById('vaccinationCoverageStats');
       if (coverageStats) {
         const coverage = immunization.coverage || [];
         coverageStats.innerHTML = coverage.length
-          ? coverage.map(row => `<p>${row.purok}: <strong>${row.coverage_pct}%</strong><br><small>${row.completed_children} / ${row.eligible_children} registered children have at least one administered immunization record</small></p>`).join('')
+          ? coverage.map(row => `<p>${escapeHtml(row.purok)}: <strong>${escapeHtml(row.coverage_pct)}%</strong><br><small>${escapeHtml(row.completed_children)} / ${escapeHtml(row.eligible_children)} registered children have at least one administered immunization record</small></p>`).join('')
           : '<p>No immunization records for the selected period.</p>';
       }
 
@@ -753,7 +754,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (list) {
         const recommendations = prescriptive.recommendations || [];
         list.innerHTML = recommendations.length
-          ? recommendations.map(r => `<p><strong>${r.condition}</strong><br>Supporting metric: ${typeof r.metric === 'object' ? JSON.stringify(r.metric) : r.metric}<br>${r.action}</p>`).join('')
+          ? recommendations.map(r => `<p><strong>${escapeHtml(r.condition)}</strong><br>Supporting metric: ${escapeHtml(typeof r.metric === 'object' ? JSON.stringify(r.metric) : r.metric)}<br>${escapeHtml(r.action)}</p>`).join('')
           : '<p>No rule-based attention items for the selected filters.</p>';
       }
     } catch (err) {
@@ -769,7 +770,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         const rows = await (analyticsApi()?.get('/puroks') || []);
         purokSelect.innerHTML = '<option value="">All Puroks</option>' +
-          (rows || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+          (rows || []).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
       } catch (err) {
         purokSelect.innerHTML = '<option value="">All Puroks</option>';
       }

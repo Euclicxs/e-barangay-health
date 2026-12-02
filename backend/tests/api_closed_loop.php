@@ -8,7 +8,7 @@ $base = testBase();
 
 $admin = new ApiClient($base);
 $admin->login('admin', adminPasswords());
-$admin->ensureReady('Admin@12345');
+$admin->ensureReady(testNewPassword());
 
 [$status, $puroks] = $admin->request('GET', '/puroks');
 $purokId = null;
@@ -19,9 +19,10 @@ foreach ($puroks['data'] ?? [] as $purok) {
 }
 $facility = 'RHU Phase 5 Test';
 $username = 'receiver' . random_int(1000, 9999);
+$receiverPassword = testRandomPassword();
 [$status, $createdReceiver] = $admin->request('POST', '/users', [
     'username' => $username,
-    'password' => 'Receive@12345',
+    'password' => $receiverPassword,
     'role' => 'receiving',
     'firstName' => 'Receiving',
     'lastName' => 'User',
@@ -31,12 +32,12 @@ $receiverId = (int) ($createdReceiver['data']['id'] ?? 0);
 $t->check('receiving user is created with limited facility', $status === 201 && $receiverId > 0, "status=$status");
 
 $receiver = new ApiClient($base);
-$receiver->login($username, ['Receive@12345']);
-$receiver->ensureReady('Receiving@12345');
+$receiver->login($username, [$receiverPassword]);
+$receiver->ensureReady(testRandomPassword());
 
 $bhw = new ApiClient($base);
-$bhw->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$bhw->ensureReady('Bhw001@12345');
+$bhw->login('bhw001', bhwPasswords('bhw001'));
+$bhw->ensureReady(testNewPassword());
 
 $biteName = 'Closed Loop Bite ' . random_int(1000, 9999);
 [$status, $bite] = $bhw->request('POST', '/animal-bite-cases', [
@@ -103,9 +104,10 @@ $t->check('receiving user cannot close referral', $status === 403, "status=$stat
 
 $otherFacility = 'RHU Different Facility';
 $otherUsername = 'receiverother' . random_int(1000, 9999);
+$otherPassword = testRandomPassword();
 [$status, $otherCreated] = $admin->request('POST', '/users', [
     'username' => $otherUsername,
-    'password' => 'Receive@12345',
+    'password' => $otherPassword,
     'role' => 'receiving',
     'firstName' => 'Other',
     'lastName' => 'Receiver',
@@ -113,8 +115,8 @@ $otherUsername = 'receiverother' . random_int(1000, 9999);
 ], true);
 $otherId = (int) ($otherCreated['data']['id'] ?? 0);
 $other = new ApiClient($base);
-$other->login($otherUsername, ['Receive@12345']);
-$other->ensureReady('Receiving@12345');
+$other->login($otherUsername, [$otherPassword]);
+$other->ensureReady(testRandomPassword());
 [$status] = $other->request('GET', "/referrals/verify/$token");
 $t->check('receiving user cannot verify another facility referral', $status === 403, "status=$status");
 

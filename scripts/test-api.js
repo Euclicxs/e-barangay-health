@@ -10,6 +10,18 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
+const requiredTestSecrets = [
+  'EBH_TEST_ADMIN_PASSWORD',
+  'EBH_TEST_BHW001_PASSWORD',
+  'EBH_TEST_BHW002_PASSWORD',
+  'EBH_TEST_NEW_PASSWORD',
+];
+const missingTestSecrets = requiredTestSecrets.filter((name) => !process.env[name]);
+
+if (missingTestSecrets.length > 0) {
+  console.error(`Set these environment variables before running API tests: ${missingTestSecrets.join(', ')}`);
+  process.exit(1);
+}
 
 function resolvePhp() {
   const candidates = [

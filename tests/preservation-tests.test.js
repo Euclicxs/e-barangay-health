@@ -76,6 +76,7 @@ function setupDashboard() {
   const vm = require('vm');
   const script = new vm.Script(jsContent);
   const context = vm.createContext(window);
+  new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf-8')).runInContext(context);
   script.runInContext(context);
   
   // Trigger DOMContentLoaded

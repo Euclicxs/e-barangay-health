@@ -90,7 +90,10 @@ final class ApiClient
     {
         [$status, $me] = $this->request('GET', '/auth/me');
         if ($status === 200 && !empty($me['data']['user']['mustChangePassword'])) {
-            $this->changePassword((string) $this->lastPassword, $newPassword);
+            [$changeStatus, $changed] = $this->changePassword((string) $this->lastPassword, $newPassword);
+            if ($changeStatus !== 200 || empty($changed['ok'])) {
+                throw new RuntimeException('Could not complete the required test-account password change.');
+            }
             $this->lastPassword = $newPassword;
             $this->refreshCsrf();
         }
@@ -127,10 +130,34 @@ function testBase(): string
 
 function adminPasswords(): array
 {
-    return ['Admin@12345', 'admin123'];
+    return [testRequiredEnv('EBH_TEST_ADMIN_PASSWORD'), testNewPassword()];
 }
 
-function bhwPasswords(string $id, string $name): array
+function bhwPasswords(string $id): array
 {
-    return ["Bhw" . substr($id, -3) . "@12345", $name . '123'];
+    $envName = 'EBH_TEST_' . strtoupper($id) . '_PASSWORD';
+    return [testRequiredEnv($envName), testNewPassword()];
+}
+
+function testNewPassword(): string
+{
+    $password = testRequiredEnv('EBH_TEST_NEW_PASSWORD');
+    if (strlen($password) < 12) {
+        throw new RuntimeException('EBH_TEST_NEW_PASSWORD must be at least 12 characters.');
+    }
+    return $password;
+}
+
+function testRequiredEnv(string $name): string
+{
+    $value = getenv($name);
+    if ($value === false || $value === '') {
+        throw new RuntimeException("Set $name before running the API tests.");
+    }
+    return $value;
+}
+
+function testRandomPassword(): string
+{
+    return bin2hex(random_bytes(16)) . 'aA1!';
 }

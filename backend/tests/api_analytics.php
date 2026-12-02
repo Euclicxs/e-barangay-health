@@ -10,8 +10,8 @@ $anon = new ApiClient($base);
 $t->check('analytics requires authentication', $status === 401, "status=$status");
 
 $bhw = new ApiClient($base);
-$bhw->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$bhw->ensureReady('Bhw001@12345');
+$bhw->login('bhw001', bhwPasswords('bhw001'));
+$bhw->ensureReady(testNewPassword());
 
 [$status, $overview] = $bhw->request('GET', '/analytics/overview');
 $t->check('overview returns database KPIs', $status === 200 && isset($overview['data']['totals']['patients']), "status=$status");

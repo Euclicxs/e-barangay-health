@@ -12,8 +12,8 @@ $anon = new ApiClient($base);
 $t->check('unauthenticated list returns 401', $status === 401, "status=$status");
 
 $c = new ApiClient($base);
-$c->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$c->ensureReady('Bhw001@12345');
+$c->login('bhw001', bhwPasswords('bhw001'));
+$c->ensureReady(testNewPassword());
 
 [$status, $puroks] = $c->request('GET', '/puroks');
 $purokId = null;
@@ -237,7 +237,7 @@ $t->check('delete maternal record returns ok', $status === 200, "status=$status"
 // ---- Audit trail --------------------------------------------------------
 $admin = new ApiClient($base);
 $admin->login('admin', adminPasswords());
-$admin->ensureReady('Admin@12345');
+$admin->ensureReady(testNewPassword());
 [$status, $audit] = $admin->request('GET', '/audit-logs?per_page=50');
 $actions = array_column($audit['data'] ?? [], 'action');
 $t->check('admin can read audit logs', $status === 200 && ($audit['meta']['total'] ?? 0) > 0, "status=$status");

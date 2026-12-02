@@ -15,7 +15,7 @@ let testsPassed = 0;
 let testsFailed = 0;
 const failures = [];
 
-async function buildWindowHarness(assignedPuroks) {
+async function buildWindowHarness(assignedPuroks, preModuleScript = '') {
   const htmlPath = path.join(__dirname, '../html/bites.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
@@ -69,6 +69,8 @@ async function buildWindowHarness(assignedPuroks) {
   // Load the shared dataset first, then the module logic
   const dataSrc = fs.readFileSync(path.join(__dirname, '../js/purok-data.js'), 'utf-8');
   new vm.Script(dataSrc).runInContext(context);
+  new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf-8')).runInContext(context);
+  if (preModuleScript) new vm.Script(preModuleScript).runInContext(context);
 
   const moduleSrc = fs.readFileSync(path.join(__dirname, '../js/bite-referral.js'), 'utf-8');
   new vm.Script(moduleSrc).runInContext(context);
@@ -194,6 +196,26 @@ async function runTests() {
       expect(document.getElementById('refCompletedCount').textContent).toBe('2');
       expect(document.getElementById('refRejectedCount').textContent).toBe('1');
       expect(document.getElementById('referralTabCount').textContent).toBe('10');
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  await test('Bite and referral record text is rendered as text, not executable markup', async () => {
+    const payload = '<img src=x onerror=alert(1)>';
+    const setup = `
+      const injectedText = ${JSON.stringify(payload)};
+      purokData.panaghiusa.records.find(r => r.code === 'POB-AB-010').name = injectedText;
+      Object.values(purokData).flatMap(p => p.records).find(r => r.code === 'POB-R-005').reason = injectedText;
+    `;
+    const { dom, document } = await buildWindowHarness(null, setup);
+    try {
+      const biteName = document.querySelector('#biteTbody [data-code="POB-AB-010"]');
+      expect(biteName.textContent).toBe(payload);
+      expect(biteName.querySelector('img')).toBeNull();
+      expect(document.querySelector('#referralTbody img')).toBeNull();
+      const referralRow = document.querySelector('#referralTbody .referral-view-btn[data-code="POB-R-005"]').closest('tr');
+      expect(referralRow.querySelector('.reason-cell').textContent).toBe(payload);
     } finally {
       dom.window.close();
     }

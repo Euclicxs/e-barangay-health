@@ -17,7 +17,7 @@ let testsPassed = 0;
 let testsFailed = 0;
 const failures = [];
 
-async function buildWindowHarness() {
+async function buildWindowHarness(preAdminScript = '') {
   const htmlPath = path.join(__dirname, '../html/admin.html');
   const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
@@ -71,8 +71,10 @@ async function buildWindowHarness() {
   const window = dom.window;
   const context = vm.createContext(window);
 
-  new vm.Script(fs.readFileSync(path.join(__dirname, '../js/credentials.js'), 'utf-8')).runInContext(context);
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/purok-data.js'), 'utf-8')).runInContext(context);
+  new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf-8')).runInContext(context);
+  if (preAdminScript) new vm.Script(preAdminScript).runInContext(context);
+  window.BHW_CREDENTIALS = [];
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/admin.js'), 'utf-8')).runInContext(context);
 
   const event = new window.Event('DOMContentLoaded', { bubbles: true, cancelable: false });
@@ -176,6 +178,19 @@ async function runTests() {
       expect(record).not.toBeNull();
       const highChips = document.querySelectorAll('#biteRegistryBody .cat-pill.cat-high');
       expect(highChips.length).not.toBe(0);
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  await test('Admin bite table safely renders user-entered patient names', async () => {
+    const payload = '<img src=x onerror=alert(1)>';
+    const setup = `purokData.panaghiusa.records.find(r => r.code === 'POB-AB-010').name = ${JSON.stringify(payload)};`;
+    const { dom, document } = await buildWindowHarness(setup);
+    try {
+      const row = document.querySelector('#biteRegistryBody .btn-tbl-slip[data-code="POB-AB-010"]').closest('tr');
+      expect(row.textContent).toContain(payload);
+      expect(row.querySelector('img')).toBeNull();
     } finally {
       dom.window.close();
     }

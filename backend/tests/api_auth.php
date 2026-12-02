@@ -14,7 +14,7 @@ $t->check('health reports db connected', ($body['db'] ?? '') === 'connected', js
 
 // Admin login + me
 $adminUser = $admin->login('admin', adminPasswords());
-$admin->ensureReady('Admin@12345');
+$admin->ensureReady(testNewPassword());
 $t->check('admin login role', ($adminUser['role'] ?? '') === 'admin');
 [$status, $me] = $admin->request('GET', '/auth/me');
 $t->check('me returns csrf token', $status === 200 && !empty($me['data']['csrf']));
@@ -23,9 +23,11 @@ $t->check('me returns csrf token', $status === 200 && !empty($me['data']['csrf']
 [$status, $puroks] = $admin->request('GET', '/puroks');
 $purokId = (int) ($puroks['data'][0]['id'] ?? 0);
 $username = 'tmpbhw' . random_int(1000, 9999);
+$tempPassword = testRandomPassword();
+$tempNewPassword = testRandomPassword();
 [$status, $created] = $admin->request('POST', '/users', [
     'username' => $username,
-    'password' => 'TempPass@123',
+    'password' => $tempPassword,
     'role' => 'bhw',
     'firstName' => 'Temp',
     'lastName' => 'Tester',
@@ -36,10 +38,10 @@ $tempUserId = (int) ($created['data']['id'] ?? 0);
 
 // must_change_password gate.
 $temp = new ApiClient(testBase());
-$temp->login($username, ['TempPass@123']);
+$temp->login($username, [$tempPassword]);
 [$status, $gate] = $temp->request('GET', '/children');
 $t->check('must_change_password blocks other endpoints', $status === 403 && ($gate['error']['details']['reason'] ?? '') === 'PASSWORD_CHANGE_REQUIRED', "status=$status");
-[$status, $changed] = $temp->changePassword('TempPass@123', 'TempPass@456');
+[$status, $changed] = $temp->changePassword($tempPassword, $tempNewPassword);
 $t->check('change-password succeeds', $status === 200, "status=$status");
 [$status, $children] = $temp->request('GET', '/children');
 $t->check('access allowed after password change', $status === 200, "status=$status");
@@ -61,7 +63,7 @@ $pdo->prepare('UPDATE user_sessions SET expires_at = ? WHERE user_id = ?')
 $t->check('expired session is invalidated', $status === 401, "status=$status");
 
 // Re-login so the normal logout invalidation check can run.
-$temp->login($username, ['TempPass@456']);
+$temp->login($username, [$tempNewPassword]);
 
 // Logout invalidates the session.
 [$status, $logout] = $temp->request('POST', '/auth/logout', [], true);

@@ -11,8 +11,8 @@ $anon = new ApiClient($base);
 $t->check('reports require authentication', $status === 401, "status=$status");
 
 $bhw = new ApiClient($base);
-$bhw->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$bhw->ensureReady('Bhw001@12345');
+$bhw->login('bhw001', bhwPasswords('bhw001'));
+$bhw->ensureReady(testNewPassword());
 
 $types = [
     'patients', 'maternal', 'immunization', 'blood-pressure',
@@ -107,7 +107,7 @@ $t->check('BHW cannot read audit trail', $status === 403, "status=$status");
 
 $admin = new ApiClient($base);
 $admin->login('admin', adminPasswords());
-$admin->ensureReady('Admin@12345');
+$admin->ensureReady(testNewPassword());
 
 [$status, $audit] = $admin->request('GET', '/audit-logs?per_page=100');
 $rows = $audit['data'] ?? [];

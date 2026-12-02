@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Wait for the API-backed dataset before rendering anything.
   if (window.AppData && typeof window.AppData.ready === 'function') {
     try {
@@ -236,7 +237,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `<div class="pep-doses">${labels.map(label => {
       const reached = doses.includes(label);
       const icon = reached ? '<i class="fa-solid fa-circle-check" style="font-size:11px;"></i>' : '<i class="fa-solid fa-circle-xmark" style="font-size:11px;"></i>';
-      return `<span class="pep-dose ${reached ? 'reached' : 'missed'}">${label} ${icon}</span>`;
+      return `<span class="pep-dose ${reached ? 'reached' : 'missed'}">${escapeHtml(label)} ${icon}</span>`;
     }).join('')}</div>`;
   }
 
@@ -268,7 +269,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     nameCell.appendChild(nameCode);
 
     const ageCell = document.createElement('td');
-    ageCell.innerHTML = `${rec.age || '—'} yrs<br><span class="${rec.sex === 'Female' ? 'text-female' : 'text-male'}">${rec.sex || ''}</span>`;
+    ageCell.innerHTML = `${escapeHtml(rec.age || '—')} yrs<br><span class="${rec.sex === 'Female' ? 'text-female' : 'text-male'}">${escapeHtml(rec.sex || '')}</span>`;
 
     const purokCell = document.createElement('td');
     purokCell.textContent = rec.purok;
@@ -278,10 +279,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const animalCell = document.createElement('td');
     const animalIcon = rec.animal === 'Cat' ? 'fa-cat' : (rec.animal === 'Dog' ? 'fa-dog' : 'fa-paw');
-    animalCell.innerHTML = `<span class="animal-tag ${rec.animalStatus === 'Stray' ? 'stray' : ''}"><i class="fa-solid ${animalIcon}"></i> ${rec.animal || '—'} (${rec.animalStatus || '—'})</span>`;
+    animalCell.innerHTML = `<span class="animal-tag ${rec.animalStatus === 'Stray' ? 'stray' : ''}"><i class="fa-solid ${animalIcon}"></i> ${escapeHtml(rec.animal || '—')} (${escapeHtml(rec.animalStatus || '—')})</span>`;
 
     const categoryCell = document.createElement('td');
-    categoryCell.innerHTML = `<span class="cat-badge">${rec.category || 'Category I'}</span>`;
+    categoryCell.innerHTML = `<span class="cat-badge">${escapeHtml(rec.category || 'Category I')}</span>`;
 
     const pepCell = document.createElement('td');
     pepCell.innerHTML = pepDoseHTML(rec);
@@ -290,10 +291,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     rigCell.innerHTML = rec.rig ? '<span class="ico-check">&#10003;</span>' : '<span class="ico-cross">&#10007;</span>';
 
     const statusCell = document.createElement('td');
-    statusCell.innerHTML = `<span class="status-pill ${pepStatusClass[rec.pepStatus] || 'status-yellow'}">&bull; ${rec.pepStatus}</span>`;
+    statusCell.innerHTML = `<span class="status-pill ${pepStatusClass[rec.pepStatus] || 'status-yellow'}">&bull; ${escapeHtml(rec.pepStatus)}</span>`;
 
     const actionCell = document.createElement('td');
-    actionCell.innerHTML = `<button class="btn-sm btn-outline bite-update-btn" data-code="${rec.code}">Update</button> <button class="btn-sm btn-subtle bite-view-btn" data-code="${rec.code}">View</button>`;
+    actionCell.innerHTML = `<button class="btn-sm btn-outline bite-update-btn" data-code="${escapeHtml(rec.code)}">Update</button> <button class="btn-sm btn-subtle bite-view-btn" data-code="${escapeHtml(rec.code)}">View</button>`;
 
     tr.appendChild(nameCell);
     tr.appendChild(ageCell);
@@ -404,7 +405,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     nameCell.appendChild(nameCode);
 
     const typeCell = document.createElement('td');
-    typeCell.innerHTML = `<span class="badge badge-cyan">${rec.patientType || 'General'}</span>`;
+    typeCell.innerHTML = `<span class="badge badge-cyan">${escapeHtml(rec.patientType || 'General')}</span>`;
 
     const purokCell = document.createElement('td');
     purokCell.textContent = rec.purok;
@@ -416,16 +417,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     dateCell.textContent = formatDate(rec.referDate);
 
     const facilityCell = document.createElement('td');
-    facilityCell.innerHTML = `<span class="facility-cell">${rec.referredTo || '—'}</span>`;
+    facilityCell.innerHTML = `<span class="facility-cell">${escapeHtml(rec.referredTo || '—')}</span>`;
 
     const reasonCell = document.createElement('td');
-    reasonCell.innerHTML = `<span class="reason-cell" title="${(rec.reason || '').replace(/"/g, '&quot;')}">${rec.reason || '—'}</span>`;
+    reasonCell.innerHTML = `<span class="reason-cell" title="${escapeHtml(rec.reason || '')}">${escapeHtml(rec.reason || '—')}</span>`;
 
     const statusCell = document.createElement('td');
-    statusCell.innerHTML = `<span class="status-pill ${referralStatusClass[rec.referralStatus] || 'status-yellow'}">&bull; ${rec.referralStatus}</span>`;
+    statusCell.innerHTML = `<span class="status-pill ${referralStatusClass[rec.referralStatus] || 'status-yellow'}">&bull; ${escapeHtml(rec.referralStatus)}</span>`;
 
     const actionCell = document.createElement('td');
-    actionCell.innerHTML = `<button class="btn-sm btn-outline referral-update-btn" data-code="${rec.code}">Update</button> <button class="btn-sm btn-subtle referral-view-btn" data-code="${rec.code}">View</button>`;
+    actionCell.innerHTML = `<button class="btn-sm btn-outline referral-update-btn" data-code="${escapeHtml(rec.code)}">Update</button> <button class="btn-sm btn-subtle referral-view-btn" data-code="${escapeHtml(rec.code)}">View</button>`;
 
     tr.appendChild(nameCell);
     tr.appendChild(typeCell);
@@ -872,7 +873,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (grid) {
       grid.innerHTML = referralInfoItems.map(([label, key]) => {
         const value = typeof key === 'function' ? key(item) : (item[key] || '—');
-        return `<div class="info-item"><label>${label}</label><p>${Array.isArray(value) ? value.join(', ') : value}</p></div>`;
+        return `<div class="info-item"><label>${escapeHtml(label)}</label><p>${escapeHtml(Array.isArray(value) ? value.join(', ') : value)}</p></div>`;
       }).join('');
     }
     const subtitle = document.getElementById('viewReferralSubtitle');
@@ -1159,24 +1160,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       html = `
         <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
           <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
-          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+          <span>Referral is <strong>${escapeHtml(rec.referralStatus)}</strong> — ${escapeHtml(rec.reason || 'see referral details')}.</span>
         </div>
-        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-summary">${escapeHtml(rec.patientType || 'General')} patient · referred by <strong>${escapeHtml(rec.referredBy || '—')}</strong></div>
         <div class="detail-grid">
           <div class="detail-row ok">
             <i class="fa-solid fa-hospital"></i>
             <span class="detail-label">Facility</span>
-            <span class="detail-status">${rec.referredTo || '—'}</span>
+            <span class="detail-status">${escapeHtml(rec.referredTo || '—')}</span>
           </div>
           <div class="detail-row ok">
             <i class="fa-solid fa-calendar-days"></i>
             <span class="detail-label">Refer Date</span>
-            <span class="detail-status">${formatDate(rec.referDate)}</span>
+            <span class="detail-status">${escapeHtml(formatDate(rec.referDate))}</span>
           </div>
           <div class="detail-row ${badge === 'status-yellow' ? 'miss' : 'ok'}">
             <i class="fa-solid ${badge === 'status-yellow' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
             <span class="detail-label">Referral Status</span>
-            <span class="detail-status">${rec.referralStatus}</span>
+            <span class="detail-status">${escapeHtml(rec.referralStatus)}</span>
           </div>
         </div>
       `;
@@ -1194,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
           <div class="detail-summary">${had.length}/${vaxCodes.length} vaccines received</div>
           <div class="chips-label">Not yet vaccinated:</div>
-          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${n}</span>`).join('') || '<span class="chip-missing" style="background:transparent;color:var(--accent-green);">None</span>'}</div>
+          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${escapeHtml(n)}</span>`).join('') || '<span class="chip-missing" style="background:transparent;color:var(--accent-green);">None</span>'}</div>
         `;
       } else if (typeof rec.ttDose !== 'undefined') {
         html = `

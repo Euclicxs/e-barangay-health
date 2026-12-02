@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Exports the legacy JS fixtures (js/purok-data.js + js/credentials.js) to JSON
- * under backend/data/ so PHP seeders can consume them without a JS runtime.
+ * Exports the legacy Purok and health-record fixtures to JSON under backend/data/.
  *
  * Usage: node scripts/export-fixture.js
  */
@@ -15,6 +14,11 @@ const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'backend', 'data');
 fs.mkdirSync(outDir, { recursive: true });
 
+const obsoleteCredentialsFile = path.join(outDir, 'credentials.json');
+if (fs.existsSync(obsoleteCredentialsFile)) {
+  fs.unlinkSync(obsoleteCredentialsFile);
+}
+
 function load(file, exportName) {
   const code = fs.readFileSync(path.join(root, file), 'utf8');
   const ctx = { console, Date, Math, JSON };
@@ -24,18 +28,10 @@ function load(file, exportName) {
 }
 
 const purokData = load('js/purok-data.js', 'purokData');
-const bhwCredentials = load('js/credentials.js', 'BHW_CREDENTIALS');
-const adminCredentials = load('js/credentials.js', 'ADMIN_CREDENTIALS');
 
 fs.writeFileSync(
   path.join(outDir, 'purok_data.json'),
   JSON.stringify({ puroks: purokData }, null, 2),
-  'utf8'
-);
-
-fs.writeFileSync(
-  path.join(outDir, 'credentials.json'),
-  JSON.stringify({ admin: adminCredentials, bhws: bhwCredentials }, null, 2),
   'utf8'
 );
 
@@ -47,7 +43,5 @@ for (const key of Object.keys(purokData)) {
     counts[rec.type] = (counts[rec.type] || 0) + 1;
   }
 }
-counts.users = 1 + bhwCredentials.length;
-counts.bhwPurokAssignments = bhwCredentials.reduce((n, u) => n + (u.assignedPuroks || []).length, 0);
 
 console.log(JSON.stringify(counts, null, 2));

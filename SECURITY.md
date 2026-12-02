@@ -4,8 +4,21 @@
 
 - Passwords are hashed with Argon2id using PHP `password_hash()`.
 - Password hashes are stored only in MariaDB and are never returned by API responses or exposed to JavaScript.
-- Existing development credentials are exported, hashed during seeding, and the plaintext credential fixture is removed after seeding.
+- No application credentials or staff account details are stored in the frontend fixture files.
+- Database seeding imports the health-record fixture only, refuses to run against a non-empty database, and never truncates existing data.
+- Initial seeding requires `EBH_INITIAL_ADMIN_PASSWORD` (at least 12 characters). It creates only the `admin` account, marks it for a first-login password change, and does not create BHW accounts. Create staff accounts through the admin dashboard.
 - Login attempts are rate-limited by username and source IP.
+
+The removed development credentials may still exist in earlier Git history. Rotate any credentials that were previously committed; deleting the current file does not erase historical revisions.
+
+API tests require credentials to be supplied in the local environment, never committed:
+
+- `EBH_TEST_ADMIN_PASSWORD`
+- `EBH_TEST_BHW001_PASSWORD`
+- `EBH_TEST_BHW002_PASSWORD`
+- `EBH_TEST_NEW_PASSWORD`
+
+The first three are the current passwords for dedicated local test accounts; the BHW test users must have the Purok assignments expected by the RBAC suite. The last is a password the tests can use when a first-login change is required. Set them in the shell that runs `npm run test:api`. The suites create and remove temporary test records and accounts. Do not point these tests at production data.
 
 ## Sessions and authorization
 
@@ -24,6 +37,7 @@
 - State-changing API requests require a CSRF token.
 - JSON input is validated for required fields, dates, numeric values, Purok existence, role/status values, and record scope.
 - Database operations use prepared PDO statements.
+- User-controlled values rendered into HTML by the application are escaped with the shared `escapeHtml()` utility; DOM text fields should continue to prefer `textContent`.
 
 ## Audit and privacy
 

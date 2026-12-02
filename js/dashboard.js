@@ -1,4 +1,5 @@
 ﻿document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Install modal dismissal immediately, before asynchronous session hydration.
   const closeRecordDetailBtnEarly = document.getElementById('closeRecordDetailBtn');
   if (closeRecordDetailBtnEarly) {
@@ -331,14 +332,14 @@
         if (age) metaParts.push(age);
       }
       return `
-        <li class="na-item" data-code="${r.code || ''}" role="button" tabindex="0"
-            title="Click to open record details" aria-label="View ${r.name}">
+        <li class="na-item" data-code="${escapeHtml(r.code || '')}" role="button" tabindex="0"
+            title="Click to open record details" aria-label="View ${escapeHtml(r.name)}">
           <div class="na-icon"><i class="${recordIcon(r)}"></i></div>
           <div class="na-msg">
-            <strong>${r.name}</strong>
-            <div class="na-meta">${metaParts.join(' · ')} · ${it.label}</div>
+            <strong>${escapeHtml(r.name)}</strong>
+            <div class="na-meta">${escapeHtml(metaParts.join(' · '))} · ${escapeHtml(it.label)}</div>
           </div>
-          <span class="status-pill status-${it.pillClass}">${it.pillText}</span>
+          <span class="status-pill status-${escapeHtml(it.pillClass)}">${escapeHtml(it.pillText)}</span>
         </li>`;
     }).join('');
 
@@ -458,16 +459,16 @@
         <div class="detail-banner ${missed ? 'warn' : 'success'}">
           <i class="fa-solid ${missed ? 'fa-triangle-exclamation' : 'fa-shield-halved'}"></i>
           <span>${missed
-            ? `${rec.pepStatus} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
-            : `${rec.pepStatus} — anti-rabies PEP series (${had.length}/4 doses given).`}</span>
+            ? `${escapeHtml(rec.pepStatus)} — anti-rabies post-exposure prophylaxis course still in progress (${had.length}/4 doses given).`
+            : `${escapeHtml(rec.pepStatus)} — anti-rabies PEP series (${had.length}/4 doses given).`}</span>
         </div>
-        <div class="detail-summary">${rec.category || 'Category I'} · ${rec.animal || '—'} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
+        <div class="detail-summary">${escapeHtml(rec.category || 'Category I')} · ${escapeHtml(rec.animal || '—')} ${rec.animalStatus === 'Stray' ? '(stray)' : '(owned)'}</div>
         ${typeof PEP_DOSES !== 'undefined' ? `
         <div class="chips-label">PEP schedule received:</div>
         <div class="chip-row">
           ${PEP_DOSES.map(label => {
             const has = had.includes(label);
-            return `<span class="chip-missing" style="${has ? 'background:rgba(34,197,94,0.15);color:var(--green);' : ''}"><i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${label}</span>`;
+            return `<span class="chip-missing" style="${has ? 'background:rgba(34,197,94,0.15);color:var(--green);' : ''}"><i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${escapeHtml(label)}</span>`;
           }).join('')}
         </div>` : ''}
         <div class="detail-grid">
@@ -479,40 +480,40 @@
           <div class="detail-row ${rec.referredTo ? 'ok' : 'miss'}">
             <i class="fa-solid ${rec.referredTo ? 'fa-circle-arrow-up-right' : 'fa-circle-info'}"></i>
             <span class="detail-label">Referred To</span>
-            <span class="detail-status">${rec.referredTo || 'Not referred'}</span>
+            <span class="detail-status">${escapeHtml(rec.referredTo || 'Not referred')}</span>
           </div>
           <div class="detail-row ${rec.nextPepDate ? 'ok' : 'miss'}">
             <i class="fa-solid fa-calendar-days"></i>
             <span class="detail-label">Next PEP Dose</span>
-            <span class="detail-status">${formatDateLabel(rec.nextPepDate)}</span>
+            <span class="detail-status">${escapeHtml(formatDateLabel(rec.nextPepDate))}</span>
           </div>
         </div>
         <div class="detail-summary" style="font-size:11px; color:var(--muted);">
-          <i class="fa-solid fa-user-shield"></i> Encoded by ${rec.referredBy || '—'} · Wound care: ${rec.woundCare || '—'}
+          <i class="fa-solid fa-user-shield"></i> Encoded by ${escapeHtml(rec.referredBy || '—')} · Wound care: ${escapeHtml(rec.woundCare || '—')}
         </div>
       `;
     } else if (isReferral) {
       html = `
         <div class="detail-banner ${rec.referralStatus === 'Rejected' ? 'warn' : 'success'}">
           <i class="fa-solid ${rec.referralStatus === 'Pending' ? 'fa-clock' : (rec.referralStatus === 'Rejected' ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i>
-          <span>Referral is <strong>${rec.referralStatus}</strong> — ${rec.reason || 'see referral details'}.</span>
+          <span>Referral is <strong>${escapeHtml(rec.referralStatus)}</strong> — ${escapeHtml(rec.reason || 'see referral details')}.</span>
         </div>
-        <div class="detail-summary">${rec.patientType || 'General'} patient · referred by <strong>${rec.referredBy || '—'}</strong></div>
+        <div class="detail-summary">${escapeHtml(rec.patientType || 'General')} patient · referred by <strong>${escapeHtml(rec.referredBy || '—')}</strong></div>
         <div class="detail-grid">
           <div class="detail-row ok">
             <i class="fa-solid fa-hospital"></i>
             <span class="detail-label">Facility</span>
-            <span class="detail-status">${rec.referredTo || '—'}</span>
+            <span class="detail-status">${escapeHtml(rec.referredTo || '—')}</span>
           </div>
           <div class="detail-row ok">
             <i class="fa-solid fa-calendar-days"></i>
             <span class="detail-label">Refer Date</span>
-            <span class="detail-status">${formatDateLabel(rec.referDate)}</span>
+            <span class="detail-status">${escapeHtml(formatDateLabel(rec.referDate))}</span>
           </div>
           <div class="detail-row ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'miss' : 'ok'}">
             <i class="fa-solid ${rec.referralStatus === 'Pending' || rec.referralStatus === 'Rejected' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
             <span class="detail-label">Referral Status</span>
-            <span class="detail-status">${rec.referralStatus}</span>
+            <span class="detail-status">${escapeHtml(rec.referralStatus)}</span>
           </div>
         </div>
       `;
@@ -534,14 +535,14 @@
             return `
               <div class="detail-row ${has ? 'ok' : 'miss'}">
                 <i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-                <span class="detail-label">${v}</span>
+                <span class="detail-label">${escapeHtml(v)}</span>
                 <span class="detail-status">${has ? 'Received' : 'Missing'}</span>
               </div>`;
           }).join('')}
         </div>
         ${missingNames.length ? `
           <div class="chips-label">Not yet vaccinated:</div>
-          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${n}</span>`).join('')}</div>
+          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${escapeHtml(n)}</span>`).join('')}</div>
         ` : ''}
       `;
     } else if (isMother) {
@@ -582,7 +583,7 @@
           <div class="detail-row ${bpClass}">
             <i class="fa-solid ${!bpReading ? 'fa-circle-info' : (bpHigh ? 'fa-circle-exclamation' : 'fa-circle-check')}"></i>
             <span class="detail-label">Blood Pressure</span>
-            <span class="detail-status">${bpReading ? `${bpReading} — ${bpStatus}` : bpStatus}</span>
+            <span class="detail-status">${bpReading ? `${escapeHtml(bpReading)} — ${bpStatus}` : bpStatus}</span>
           </div>
         </div>
         ${missingTt > 0 ? `
@@ -660,7 +661,7 @@
       if (purokSelect && purokSelect.options.length === 0) {
         const puroks = await api.get('/puroks');
         purokSelect.innerHTML = '<option value="">All Puroks</option>' +
-          (puroks || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+          (puroks || []).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
       }
       const visitDate = document.getElementById('followUpVisitDate');
       if (visitDate && !visitDate.value) visitDate.value = new Date().toISOString().slice(0, 10);
@@ -698,7 +699,7 @@
       '<table style="width:100%;border-collapse:collapse"><thead><tr>' +
       '<th>Patient</th><th>Purok</th><th>Category</th><th>Reason</th><th>Due</th><th>Status</th><th>Priority</th><th>Action</th></tr></thead><tbody>' +
       followUpItems.map((item, index) =>
-        `<tr><td>${item.patient}</td><td>${item.purok}</td><td>${item.category}</td><td>${item.reason}</td><td>${item.due_date || '—'}</td><td>${item.status}</td><td>${item.priority}</td>` +
+        `<tr><td>${escapeHtml(item.patient)}</td><td>${escapeHtml(item.purok)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.reason)}</td><td>${escapeHtml(item.due_date || '—')}</td><td>${escapeHtml(item.status)}</td><td>${escapeHtml(item.priority)}</td>` +
         `<td><button type="button" class="btn-save follow-complete" data-index="${index}">Mark completed</button></td></tr>`
       ).join('') + '</tbody></table>';
   }

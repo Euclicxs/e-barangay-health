@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const escapeHtml = window.escapeHtml;
   // Wait for the API-backed dataset before rendering anything.
   if (window.AppData && typeof window.AppData.ready === 'function') {
     try {
@@ -363,7 +364,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     tempCell.textContent = String(rec.temp);
 
     const ttCell = document.createElement('td');
-    ttCell.innerHTML = `<span class="badge-tt">${rec.ttDose}</span>`;
+    ttCell.innerHTML = `<span class="badge-tt">${escapeHtml(rec.ttDose)}</span>`;
 
     const ironCell = document.createElement('td');
     ironCell.innerHTML = rec.iron
@@ -371,7 +372,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       : '<i class="fa-solid fa-square-xmark text-red" style="font-size: 14px;"></i>';
 
     const statusCell = document.createElement('td');
-    statusCell.innerHTML = `<span class="status-pill ${maternalStatusClass[status] || 'status-yellow'}">&bull; ${status}</span>`;
+    statusCell.innerHTML = `<span class="status-pill ${maternalStatusClass[status] || 'status-yellow'}">&bull; ${escapeHtml(status)}</span>`;
 
     const actionCell = document.createElement('td');
     actionCell.style.textAlign = 'center';
@@ -507,8 +508,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const barClass = alertLabel ? 'red' : maternalBarClass(pct);
     return `
       <div class="coverage-card-head">
-        <span class="coverage-code">${code}</span>
-        <span class="coverage-pct text-${alertLabel ? 'red' : barClass}">${pct}%</span>
+        <span class="coverage-code">${escapeHtml(code)}</span>
+        <span class="coverage-pct text-${alertLabel ? 'red' : barClass}">${escapeHtml(pct)}%</span>
       </div>
     `;
   }
@@ -548,10 +549,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="coverage-card" data-cover="tt-${dose}" title="View who has reached TT ${dose}">
           ${maternalCoverageCardHead(`TT ${dose}`, pct)}
           <div class="coverage-stats">
-            <span><strong>${reached}</strong>/<strong>${total}</strong> reached</span>
-            <span class="${notYet > 0 ? 'text-red' : 'text-green'}">${notYet} not yet</span>
+            <span><strong>${escapeHtml(reached)}</strong>/<strong>${escapeHtml(total)}</strong> reached</span>
+            <span class="${notYet > 0 ? 'text-red' : 'text-green'}">${escapeHtml(notYet)} not yet</span>
           </div>
-          <div class="progress-bg"><div class="progress-bar ${maternalBarClass(pct)}" style="width: ${pct}%;"></div></div>
+          <div class="progress-bg"><div class="progress-bar ${maternalBarClass(pct)}" style="width: ${escapeHtml(pct)}%;"></div></div>
         </div>
       `);
     }
@@ -562,10 +563,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="coverage-card" data-cover="iron" title="View who is taking iron">
         ${maternalCoverageCardHead('IRON', ironPct)}
         <div class="coverage-stats">
-          <span><strong>${ironCount}</strong>/<strong>${total}</strong> on iron</span>
-          <span class="${(total - ironCount) > 0 ? 'text-red' : 'text-green'}">${total - ironCount} not taking</span>
+          <span><strong>${escapeHtml(ironCount)}</strong>/<strong>${escapeHtml(total)}</strong> on iron</span>
+          <span class="${(total - ironCount) > 0 ? 'text-red' : 'text-green'}">${escapeHtml(total - ironCount)} not taking</span>
         </div>
-        <div class="progress-bg"><div class="progress-bar ${maternalBarClass(ironPct)}" style="width: ${ironPct}%;"></div></div>
+        <div class="progress-bg"><div class="progress-bar ${maternalBarClass(ironPct)}" style="width: ${escapeHtml(ironPct)}%;"></div></div>
       </div>
     `;
 
@@ -575,10 +576,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="coverage-card" data-cover="bp" title="View who has elevated blood pressure">
         ${maternalCoverageCardHead('HIGH BP', bpPct, bpCount > 0)}
         <div class="coverage-stats">
-          <span><strong>${bpCount}</strong>/<strong>${total}</strong> elevated</span>
+          <span><strong>${escapeHtml(bpCount)}</strong>/<strong>${escapeHtml(total)}</strong> elevated</span>
           <span class="${bpCount > 0 ? 'text-red' : 'text-green'}">${bpCount === 0 ? 'none' : 'monitor closely'}</span>
         </div>
-        <div class="progress-bg"><div class="progress-bar red" style="width: ${bpPct}%;"></div></div>
+        <div class="progress-bg"><div class="progress-bar red" style="width: ${escapeHtml(bpPct)}%;"></div></div>
       </div>
     `;
 
@@ -589,7 +590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function buildCoverageNameList(items) {
     if (!items.length) return '<li class="coverage-list-empty">No one in this group</li>';
     return items.map(item =>
-      `<li data-code="${item.rec.code || ''}"><i class="fa-solid fa-circle"></i><strong class="clickable-name" data-code="${item.rec.code || ''}" title="View remaining vaccines/injections">${item.rec.name}</strong><span>Purok ${item.purok}</span></li>`
+      `<li data-code="${escapeHtml(item.rec.code || '')}"><i class="fa-solid fa-circle"></i><strong class="clickable-name" data-code="${escapeHtml(item.rec.code || '')}" title="View remaining vaccines/injections">${escapeHtml(item.rec.name)}</strong><span>Purok ${escapeHtml(item.purok)}</span></li>`
     ).join('');
   }
 
@@ -734,7 +735,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="detail-row ${bpClass}">
             <i class="fa-solid ${!bpReading ? 'fa-circle-info' : (bpHigh ? 'fa-circle-exclamation' : 'fa-circle-check')}"></i>
             <span class="detail-label">Blood Pressure</span>
-            <span class="detail-status">${bpReading ? `${bpReading} — ${bpStatus}` : bpStatus}</span>
+            <span class="detail-status">${bpReading ? `${escapeHtml(bpReading)} — ${bpStatus}` : bpStatus}</span>
           </div>
         </div>
         ${missingTt > 0 ? `
@@ -760,14 +761,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             return `
               <div class="detail-row ${has ? 'ok' : 'miss'}">
                 <i class="fa-solid ${has ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-                <span class="detail-label">${v}</span>
+                <span class="detail-label">${escapeHtml(v)}</span>
                 <span class="detail-status">${has ? 'Received' : 'Missing'}</span>
               </div>`;
           }).join('')}
         </div>
         ${missingNames.length ? `
           <div class="chips-label">Not yet vaccinated:</div>
-          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${n}</span>`).join('')}</div>
+          <div class="chip-row">${missingNames.map(n => `<span class="chip-missing">${escapeHtml(n)}</span>`).join('')}</div>
         ` : ''}
       `;
     }

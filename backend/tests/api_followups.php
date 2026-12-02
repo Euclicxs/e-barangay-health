@@ -11,8 +11,8 @@ $anon = new ApiClient($base);
 $t->check('follow-up queue requires authentication', $status === 401, "status=$status");
 
 $bhw = new ApiClient($base);
-$bhw->login('bhw001', bhwPasswords('bhw001', 'prelin'));
-$bhw->ensureReady('Bhw001@12345');
+$bhw->login('bhw001', bhwPasswords('bhw001'));
+$bhw->ensureReady(testNewPassword());
 
 [$status, $queue] = $bhw->request('GET', '/follow-ups/queue');
 $items = $queue['data']['items'] ?? [];
