@@ -6,9 +6,13 @@ The Laravel health route is `GET /api/health`. It confirms that Laravel is servi
 
 PHP 8.3 is installed side-by-side at `C:\xampp\php83` for Laravel commands. XAMPP Apache has not been switched from the existing PHP runtime; use `artisan serve` for this transition stage.
 
-## Authentication vertical slice
+## Authentication and admin API slices
 
-Laravel now provides `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/bootstrap`, `POST /api/auth/logout`, and `POST /api/auth/change-password`. These routes read and write the existing schema; they do not create or migrate database tables. Login keeps Argon2id verification/rehashing, username-and-IP rate limiting, database-backed session revocation and timeouts, CSRF-token checks, and forced-password-change restrictions. Bootstrap returns the legacy payload shape and limits health records and Puroks to the authenticated user's assignments.
+Laravel provides `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/bootstrap`, `POST /api/auth/logout`, and `POST /api/auth/change-password`. These routes read and write the existing schema; they do not create or migrate database tables. Login keeps Argon2id verification/rehashing, username-and-IP rate limiting, database-backed session revocation and timeouts, CSRF-token checks, and forced-password-change restrictions. Bootstrap returns the legacy payload shape and limits health records and Puroks to the authenticated user's assignments.
+
+Admin user endpoints are available at `GET/POST /api/users`, `GET/PUT/DELETE /api/users/{id}`, `PUT /api/users/{id}/status`, and `POST /api/users/{id}/reset-password`. They are admin-only and retain soft deletion, Purok assignment synchronization, forced password changes, session revocation, audit logging, pagination and filters.
+
+Puroks can be read through `GET /api/puroks` and `GET /api/puroks/{id}`. Reads are scoped to the authenticated BHW's assignments; admins see all Puroks. Admin-only `POST`, `PUT`, and `DELETE` endpoints support persistent Purok management, audit logging, duplicate-key conflicts, and safe refusal to delete Puroks that still have linked health records.
 
 The current frontend remains on the legacy API. Laravel does not yet provide the health-record CRUD and other API routes needed to switch it safely.
 

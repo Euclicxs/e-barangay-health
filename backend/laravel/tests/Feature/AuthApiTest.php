@@ -27,6 +27,7 @@ class AuthApiTest extends TestCase
             $table->string('last_name', 100);
             $table->string('contact', 30)->nullable();
             $table->date('dob')->nullable();
+            $table->string('receiving_facility', 255)->nullable();
             $table->string('status', 16);
             $table->boolean('must_change_password')->default(false);
             $table->timestamp('last_login_at')->nullable();
@@ -78,6 +79,9 @@ class AuthApiTest extends TestCase
             $table->string('purok_key', 64);
             $table->string('name', 120);
             $table->unsignedInteger('households')->default(0);
+            $table->string('status', 16)->default('active');
+            $table->timestamps();
+            $table->unique('purok_key');
         });
 
         Schema::create('bhw_puroks', function (Blueprint $table): void {
@@ -94,6 +98,8 @@ class AuthApiTest extends TestCase
             $table->string('sex', 16)->nullable();
             $table->string('contact', 30)->nullable();
             $table->string('address', 255)->nullable();
+            $table->unsignedInteger('purok_id')->nullable();
+            $table->dateTime('deleted_at')->nullable();
         });
 
         Schema::create('children', function (Blueprint $table): void {
@@ -523,6 +529,255 @@ class AuthApiTest extends TestCase
         $this->assertNotNull(DB::table('user_sessions')->where('session_id_hash', $sessionHash)->value('revoked_at'));
     }
 
+    public function test_purok_reads_are_scoped_and_user_and_purok_writes_require_admin(): void
+    {
+        $bhw = $this->createUser();
+        $localPurok = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-local',
+            'name' => 'Local Purok',
+        ]);
+        $otherPurok = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-other',
+            'name' => 'Other Purok',
+        ]);
+        DB::table('bhw_puroks')->insert([
+            'bhw_id' => $bhw->id,
+            'purok_id' => $localPurok,
+        ]);
+
+        $login = $this->postJson('/api/auth/login', [
+            'username' => 'test-bhw',
+            'password' => 'old-password',
+        ])->assertOk();
+        $cookie = $this->sessionCookie($login);
+        $me = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/auth/me')
+            ->assertOk();
+        $csrf = $me->json('data.csrf');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/puroks')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $localPurok)
+            ->assertJsonPath('data.0.bhw_names', 'Test BHW')
+            ->assertJsonPath('meta.total', 1);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/puroks/' . $otherPurok)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/puroks/999')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/users')
+            ->assertForbidden();
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/puroks', ['name' => 'Forbidden'])
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_create_update_and_delete_unlinked_puroks(): void
+    {
+        [$admin, $cookie, $csrf] = $this->adminSession();
+
+        $created = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/puroks', [
+                'name' => 'North Purok',
+                'households' => 4,
+            ])->assertCreated()
+            ->assertJsonPath('data.purok_key', 'northpurok')
+            ->assertJsonPath('data.households', 4);
+        $purokId = $created->json('data.id');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/puroks', [
+                'name' => 'Duplicate Purok',
+                'purok_key' => 'northpurok',
+            ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'DUPLICATE');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/puroks/' . $purokId, [
+                'name' => 'North Updated',
+                'households' => 5,
+                'status' => 'inactive',
+            ])->assertOk()
+            ->assertJsonPath('data.name', 'North Updated')
+            ->assertJsonPath('data.households', 5)
+            ->assertJsonPath('data.status', 'inactive');
+
+        $patientId = DB::table('patients')->insertGetId([
+            'patient_code' => 'P-LINKED',
+            'full_name' => 'Linked Patient',
+            'purok_id' => $purokId,
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->deleteJson('/api/puroks/' . $purokId)
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'DUPLICATE');
+
+        DB::table('patients')->where('id', $patientId)->delete();
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->deleteJson('/api/puroks/' . $purokId)
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->id,
+            'entity_type' => 'puroks',
+            'action' => 'delete',
+            'entity_id' => $purokId,
+        ]);
+    }
+
+    public function test_admin_user_endpoints_persist_assignments_passwords_and_session_revocations(): void
+    {
+        [$admin, $cookie, $csrf] = $this->adminSession();
+        $firstPurok = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-one',
+            'name' => 'Purok One',
+        ]);
+        $secondPurok = DB::table('puroks')->insertGetId([
+            'purok_key' => 'purok-two',
+            'name' => 'Purok Two',
+        ]);
+
+        $created = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users', [
+                'firstName' => 'New',
+                'lastName' => 'User',
+                'assignedPuroks' => [$firstPurok],
+            ])->assertCreated()
+            ->assertJsonPath('data.username', 'newuser')
+            ->assertJsonPath('data.must_change_password', true)
+            ->assertJsonPath('data.assigned_puroks.0.purok_key', 'purok-one');
+        $userId = $created->json('data.id');
+
+        $userRow = DB::table('users')->where('id', $userId)->first();
+        $this->assertTrue(password_verify('newuser123', $userRow->password_hash));
+        $this->assertArrayNotHasKey('password_hash', $created->json('data'));
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users', [
+                'firstName' => 'New',
+                'lastName' => 'User',
+            ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'DUPLICATE');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users', [
+                'firstName' => 'Invalid',
+                'lastName' => 'Assignment',
+                'assignedPuroks' => [999],
+            ])->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users', [
+                'firstName' => '漢',
+                'lastName' => '字',
+            ])->assertUnprocessable()
+            ->assertJsonPath('error.details.username', 'A username must be provided when one cannot be generated from the name.');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/users?role=bhw&status=active&q=newuser')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $userId);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/users/999')
+            ->assertNotFound();
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/users/' . $userId, [
+                'firstName' => 'Updated',
+                'assignedPuroks' => [$secondPurok],
+            ])->assertOk()
+            ->assertJsonPath('data.first_name', 'Updated')
+            ->assertJsonPath('data.assigned_puroks.0.purok_key', 'purok-two');
+
+        $sessionHash = hash('sha256', 'user-session-to-revoke');
+        DB::table('user_sessions')->insert([
+            'user_id' => $userId,
+            'session_id_hash' => $sessionHash,
+            'created_at' => now(),
+            'last_activity_at' => now(),
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/users/' . $userId . '/status', ['status' => 'inactive'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'inactive');
+        $this->assertNotNull(DB::table('user_sessions')->where('session_id_hash', $sessionHash)->value('revoked_at'));
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users/' . $userId . '/reset-password', ['password' => 'replacement-password'])
+            ->assertOk()
+            ->assertJsonPath('data.must_change_password', true);
+        $userRow = DB::table('users')->where('id', $userId)->first();
+        $this->assertTrue(password_verify('replacement-password', $userRow->password_hash));
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->deleteJson('/api/users/' . $admin->id)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR');
+
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->deleteJson('/api/users/' . $userId)
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertDatabaseHas('users', [
+            'id' => $userId,
+            'status' => 'inactive',
+        ]);
+        $this->assertNotNull(DB::table('users')->where('id', $userId)->value('deleted_at'));
+    }
+
     private function createUser(
         bool $mustChangePassword = false,
         string $username = 'test-bhw',
@@ -550,5 +805,21 @@ class AuthApiTest extends TestCase
         $this->assertInstanceOf(Cookie::class, $cookie);
 
         return $cookie;
+    }
+
+    private function adminSession(): array
+    {
+        $admin = $this->createUser(username: 'admin-user', role: 'admin');
+        $login = $this->postJson('/api/auth/login', [
+            'username' => 'admin-user',
+            'password' => 'old-password',
+        ])->assertOk();
+        $cookie = $this->sessionCookie($login);
+        $me = $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/auth/me')
+            ->assertOk();
+
+        return [$admin, $cookie, $me->json('data.csrf')];
     }
 }

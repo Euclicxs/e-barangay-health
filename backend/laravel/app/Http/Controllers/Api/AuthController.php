@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly AuditLogger $auditLogger)
+    {
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -22,7 +27,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return $this->validationError($validator->errors()->messages());
+            return ApiResponse::validation($validator->errors()->messages());
         }
 
         $username = trim($validator->validated()['username']);
@@ -71,7 +76,7 @@ class AuthController extends Controller
         $now = now();
         $sessionHash = hash('sha256', $request->session()->getId());
 
-        DB::transaction(function () use ($user, $username, $ip, $userAgent, $now, $sessionHash): void {
+        DB::transaction(function () use ($user, $username, $ip, $userAgent, $now, $sessionHash, $request): void {
             DB::table('user_sessions')->insert([
                 'user_id' => $user->id,
                 'session_id_hash' => $sessionHash,
@@ -92,7 +97,7 @@ class AuthController extends Controller
                 'created_at' => $now,
             ]);
 
-            $this->writeAudit($user, 'login', 'session', null, $ip, $userAgent, $now);
+            $this->auditLogger->write($user, 'login', 'session', null, null, null, $request);
         });
 
         return ApiResponse::success($this->publicUser($user));
@@ -125,18 +130,16 @@ class AuthController extends Controller
     {
         /** @var User $user */
         $user = Auth::guard('web')->user();
-        $ip = substr((string) $request->ip(), 0, 45);
-        $userAgent = substr((string) $request->userAgent(), 0, 255);
         $sessionHash = hash('sha256', $request->session()->getId());
         $now = now();
 
-        DB::transaction(function () use ($user, $sessionHash, $ip, $userAgent, $now): void {
+        DB::transaction(function () use ($user, $sessionHash, $request, $now): void {
             DB::table('user_sessions')
                 ->where('session_id_hash', $sessionHash)
                 ->whereNull('revoked_at')
                 ->update(['revoked_at' => $now]);
 
-            $this->writeAudit($user, 'logout', 'session', null, $ip, $userAgent, $now);
+            $this->auditLogger->write($user, 'logout', 'session', null, null, null, $request);
         });
 
         Auth::guard('web')->logout();
@@ -154,7 +157,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return $this->validationError($validator->errors()->messages());
+            return ApiResponse::validation($validator->errors()->messages());
         }
 
         /** @var User $user */
@@ -179,18 +182,16 @@ class AuthController extends Controller
             );
         }
 
-        $ip = substr((string) $request->ip(), 0, 45);
-        $userAgent = substr((string) $request->userAgent(), 0, 255);
         $now = now();
 
-        DB::transaction(function () use ($user, $data, $ip, $userAgent, $now): void {
+        DB::transaction(function () use ($user, $data, $request, $now): void {
             $user->forceFill([
                 'password_hash' => Hash::make($data['new_password']),
                 'must_change_password' => false,
                 'password_changed_at' => $now,
             ])->save();
 
-            $this->writeAudit($user, 'change_password', 'user', $user->id, $ip, $userAgent, $now);
+            $this->auditLogger->write($user, 'change_password', 'user', $user->id, null, null, $request);
         });
 
         return ApiResponse::success(['changed' => true]);
@@ -210,37 +211,4 @@ class AuthController extends Controller
         ];
     }
 
-    private function validationError(array $messages): JsonResponse
-    {
-        $details = [];
-        foreach ($messages as $field => $fieldMessages) {
-            $details[$field] = $fieldMessages[0] ?? 'Invalid value.';
-        }
-
-        return ApiResponse::error('VALIDATION_ERROR', 'The given data was invalid.', 422, $details);
-    }
-
-    private function writeAudit(
-        User $user,
-        string $action,
-        string $entityType,
-        ?int $entityId,
-        string $ip,
-        string $userAgent,
-        \DateTimeInterface $createdAt,
-    ): void {
-        DB::table('audit_logs')->insert([
-            'user_id' => $user->id,
-            'actor_role' => $user->role,
-            'action' => $action,
-            'entity_type' => $entityType,
-            'entity_id' => $entityId,
-            'record_identifier' => $entityId === null ? null : (string) $entityId,
-            'old_value' => null,
-            'new_value' => null,
-            'ip' => $ip,
-            'user_agent' => $userAgent,
-            'created_at' => $createdAt,
-        ]);
-    }
 }

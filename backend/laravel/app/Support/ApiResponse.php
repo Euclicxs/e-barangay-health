@@ -6,12 +6,18 @@ use Illuminate\Http\JsonResponse;
 
 final class ApiResponse
 {
-    public static function success(mixed $data): JsonResponse
+    public static function success(mixed $data, array $meta = []): JsonResponse
     {
-        return response()->json([
+        $payload = [
             'ok' => true,
             'data' => $data,
-        ])->header('X-Content-Type-Options', 'nosniff');
+        ];
+
+        if ($meta !== []) {
+            $payload['meta'] = $meta;
+        }
+
+        return response()->json($payload)->header('X-Content-Type-Options', 'nosniff');
     }
 
     public static function error(string $code, string $message, int $status, array $details = []): JsonResponse
@@ -21,8 +27,18 @@ final class ApiResponse
             'error' => [
                 'code' => $code,
                 'message' => $message,
-                'details' => $details === [] ? new \stdClass() : $details,
+                'details' => $details === [] ? new \stdClass : $details,
             ],
         ], $status)->header('X-Content-Type-Options', 'nosniff');
+    }
+
+    public static function validation(array $messages): JsonResponse
+    {
+        $details = [];
+        foreach ($messages as $field => $fieldMessages) {
+            $details[$field] = $fieldMessages[0] ?? 'Invalid value.';
+        }
+
+        return self::error('VALIDATION_ERROR', 'The given data was invalid.', 422, $details);
     }
 }

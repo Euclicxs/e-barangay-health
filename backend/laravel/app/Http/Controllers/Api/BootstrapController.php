@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\PurokAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,11 +13,15 @@ use Illuminate\Support\Facades\DB;
 
 class BootstrapController extends Controller
 {
+    public function __construct(private readonly PurokAccess $purokAccess)
+    {
+    }
+
     public function __invoke(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = Auth::guard('web')->user();
-        $allowedPurokIds = $this->allowedPurokIds($user);
+        $allowedPurokIds = $this->purokAccess->idsFor($user);
         $puroks = $this->buildPuroks($allowedPurokIds);
 
         $this->hydrateChildren($puroks, $allowedPurokIds);
@@ -48,29 +53,6 @@ class BootstrapController extends Controller
                 'purok_count' => count($puroks),
             ],
         ]);
-    }
-
-    private function allowedPurokIds(User $user): array
-    {
-        $ids = $user->role === 'admin'
-            ? DB::table('puroks')->pluck('id')->all()
-            : DB::table('bhw_puroks')->where('bhw_id', $user->id)->pluck('purok_id')->all();
-
-        return array_map('intval', $ids);
-    }
-
-    private function allowedPurokKeys(User $user): array
-    {
-        if ($user->role === 'admin') {
-            return DB::table('puroks')->orderBy('name')->pluck('purok_key')->all();
-        }
-
-        return DB::table('bhw_puroks')
-            ->join('puroks', 'puroks.id', '=', 'bhw_puroks.purok_id')
-            ->where('bhw_puroks.bhw_id', $user->id)
-            ->orderBy('puroks.name')
-            ->pluck('puroks.purok_key')
-            ->all();
     }
 
     private function buildPuroks(array $allowedPurokIds): array
@@ -484,7 +466,7 @@ class BootstrapController extends Controller
             'fullName' => trim(
                 $user->first_name . ' ' . ($user->middle_initial ? $user->middle_initial . '. ' : '') . $user->last_name,
             ),
-            'assignedPuroks' => $this->allowedPurokKeys($user),
+            'assignedPuroks' => $this->purokAccess->keysFor($user),
             'mustChangePassword' => (bool) $user->must_change_password,
         ];
     }
