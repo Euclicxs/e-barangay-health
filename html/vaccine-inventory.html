@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vaccine Inventory &amp; Monitoring - E-Barangay Health</title>
+  <link rel="stylesheet" href="../css/ui.css?v=20260918e">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/theme-home.css?v=20260918e">
+  <link rel="stylesheet" href="../css/community-services.css?v=20261207c">
+  <link rel="stylesheet" href="../css/vaccine-inventory.css?v=20261207c">
+</head>
+<body>
+  <div class="app-container">
+        <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
+        </div>
+        <div class="brand-text">
+          <h2>E-Barangay <span>Health</span></h2>
+          <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">MAIN MENU</span>
+        <ul class="menu-list">
+          <li><a href="home.html"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li><a href="children.html"><i class="fa-solid fa-child"></i><span>Children</span></a></li>
+          <li><a href="mothers.html"><i class="fa-solid fa-person-pregnant"></i><span>Mothers</span></a></li>
+          <li><a href="bites.html"><i class="fa-solid fa-paw"></i><span>Bites &amp; Referrals</span></a></li>
+          <li><a href="community-services.html"><i class="fa-solid fa-hand-holding-medical"></i><span>Community Services</span></a></li>
+          <li><a href="vaccine-inventory.html"><i class="fa-solid fa-syringe"></i><span>Vaccine Inventory</span></a></li>
+        </ul>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">MANAGEMENT</span>
+        <ul class="menu-list">
+          <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i><span>Reports</span></a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="avatar" id="userAvatar"></div>
+          <div class="user-info">
+            <h4 id="userNameDisplay"></h4>
+            <p id="userRoleDisplay" class="user-puroks"></p>
+            <p id="userAssignedPuroks" class="user-puroks" style="display:none"></p>
+          </div>
+        </div>
+        <button class="btn-logout" id="logoutButton" type="button"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+      </div>
+    </aside>
+
+    <main class="main-content vaccine-page">
+      <header class="top-header">
+        <div class="header-right" style="margin-left: auto;">
+          <div class="location-tag">
+            <i class="fa-solid fa-location-dot"></i> Brgy. Poblacion, Matanao
+          </div>
+          <div class="icon-btn"><i class="fa-solid fa-bell"></i></div>
+          <div class="time-display">
+            <span class="time" id="clock-time"></span>
+            <span class="date" id="clock-date"></span>
+          </div>
+        </div>
+      </header>
+
+      <section class="service-page-header">
+        <div>
+          <p class="eyebrow">CHILD HEALTH &amp; COLD-CHAIN INVENTORY</p>
+          <h1><i class="fa-solid fa-syringe"></i> Vaccine Inventory &amp; Immunization</h1>
+          <p>Track children separately from doses and vials. Schedule rules are configurable for this system and are not preloaded from a government schedule.</p>
+        </div>
+        <div class="vaccine-report-tools">
+          <label for="reportMonth">Report month</label>
+          <input id="reportMonth" type="month">
+          <button class="service-secondary" id="downloadReport" type="button"><i class="fa-solid fa-download"></i> CSV report</button>
+        </div>
+      </section>
+
+      <div id="vaccineNotice" class="service-notice" role="status" aria-live="polite" hidden></div>
+      <div id="dataLimitNotice" class="vaccine-data-notice" role="note"></div>
+      <section id="lowStockSection" class="service-card vaccine-alert-card" aria-labelledby="lowStockHeading">
+        <h2 id="lowStockHeading"><i class="fa-solid fa-triangle-exclamation"></i> Low-stock alerts</h2>
+        <div id="lowStockAlerts" class="vaccine-alert-list"><p class="service-muted">Loading current inventory…</p></div>
+      </section>
+
+      <section id="vaccineKpis" class="vaccine-kpis" aria-label="Monthly vaccine overview"></section>
+      <section class="service-card">
+        <div class="table-heading">
+          <div><h2>Monthly vaccine monitoring</h2><p id="stockAsOf"></p></div>
+          <button class="service-secondary" id="refreshReport" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="service-table-wrap">
+          <table class="service-table vaccine-table">
+            <thead><tr>
+              <th>Vaccine</th><th>Eligible children</th><th>Scheduled children</th><th>Vaccinated children</th><th>Remaining children</th>
+              <th>Doses received</th><th>Doses administered</th><th>Doses wasted / expired</th><th>Usable doses</th><th>Additional doses</th><th>Vials to order</th>
+            </tr></thead>
+            <tbody id="vaccineReportRows"><tr><td class="service-empty" colspan="11">Loading monthly report…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="administrationCard" class="service-card">
+        <h2>Record an administered dose</h2>
+        <p>Administration is saved only with a matching, unexpired lot and available dose. The inventory movement and child record are committed together.</p>
+        <form id="administrationForm" class="service-form">
+          <div class="field"><label for="childSearch">Find child</label><input id="childSearch" type="search" autocomplete="off" placeholder="Search name or patient code" required></div>
+          <div class="field"><label for="childId">Child record</label><select id="childId" required><option value="">Search for a child first</option></select></div>
+          <div class="field"><label for="adminItemId">Vaccine</label><select id="adminItemId" required></select></div>
+          <div class="field"><label for="adminDose">Dose number</label><select id="adminDose" required></select></div>
+          <div class="field"><label for="adminLotId">Vaccine lot</label><select id="adminLotId" required></select></div>
+          <div class="field"><label for="adminScheduledDate">Scheduled date</label><input id="adminScheduledDate" type="date"></div>
+          <div class="field"><label for="administeredDate">Administration date</label><input id="administeredDate" type="date" required></div>
+          <div class="field" data-wide="true"><label for="adminNotes">Notes</label><input id="adminNotes" type="text" maxlength="255"></div>
+          <div class="form-actions"><button class="service-primary" type="submit">Save administered dose</button></div>
+        </form>
+      </section>
+
+      <section id="adminTools" class="vaccine-admin-grid" hidden>
+        <article class="service-card">
+          <h2>Vaccine product and stock policy</h2>
+          <p>Set the system vaccine code, standard doses per vial, wastage allowance, and stock buffers.</p>
+          <form id="itemForm" class="service-form">
+            <input id="itemId" type="hidden">
+            <div class="field"><label for="itemCode">Vaccine code</label><input id="itemCode" required maxlength="64" pattern="[A-Za-z0-9_-]+"></div>
+            <div class="field"><label for="itemName">Vaccine name</label><input id="itemName" required maxlength="191"></div>
+            <div class="field"><label for="dosesPerVial">Standard doses per vial</label><input id="dosesPerVial" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="lowStockThreshold">Low-stock alert (doses)</label><input id="lowStockThreshold" type="number" min="0" step="1" value="0" required></div>
+            <div class="field"><label for="safetyStock">Safety stock (doses)</label><input id="safetyStock" type="number" min="0" step="1" value="0" required></div>
+            <div class="field"><label for="wastageAllowance">Wastage allowance (%)</label><input id="wastageAllowance" type="number" min="0" max="99.99" step="0.01" value="0" required></div>
+            <div class="form-actions">
+              <button class="service-primary" id="saveItem" type="submit">Add vaccine</button>
+              <button class="service-secondary" id="cancelItemEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <div class="service-table-wrap"><table class="service-table">
+            <thead><tr><th>Vaccine</th><th>Doses / vial</th><th>Low-stock / safety</th><th>Schedule rules</th><th>Status</th><th></th></tr></thead>
+            <tbody id="vaccineItemsRows"></tbody>
+          </table></div>
+        </article>
+        <article class="service-card">
+          <h2>Configure an internal schedule rule</h2>
+          <p>Define age in days, interval between doses, and effective dates. Configure only the schedule approved for your system.</p>
+          <form id="scheduleForm" class="service-form">
+            <div class="field"><label for="scheduleItemId">Vaccine</label><select id="scheduleItemId" required></select></div>
+            <div class="field"><label for="doseNumber">Dose number</label><input id="doseNumber" type="number" min="1" max="20" required></div>
+            <div class="field"><label for="minimumAge">Minimum age (days)</label><input id="minimumAge" type="number" min="0" max="3650" required></div>
+            <div class="field"><label for="targetAge">Target age (days)</label><input id="targetAge" type="number" min="0" max="3650" required></div>
+            <div class="field"><label for="doseInterval">Interval after previous dose (days)</label><input id="doseInterval" type="number" min="1" max="3650"></div>
+            <div class="field"><label for="effectiveFrom">Effective from</label><input id="effectiveFrom" type="date" required></div>
+            <div class="field"><label for="effectiveTo">Effective to (optional)</label><input id="effectiveTo" type="date"></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Add schedule rule</button></div>
+          </form>
+          <div class="service-table-wrap"><table class="service-table">
+            <thead><tr><th>Vaccine / dose</th><th>Age min / target</th><th>Interval</th><th>Effective</th><th>Status</th><th></th></tr></thead>
+            <tbody id="scheduleRows"></tbody>
+          </table></div>
+        </article>
+        <article class="service-card">
+          <h2>Receive vaccine stock</h2>
+          <p>Enter both vial count and doses per vial. Each lot keeps its own vial-size snapshot.</p>
+          <form id="receiptForm" class="service-form">
+            <div class="field"><label for="receiptItemId">Vaccine</label><select id="receiptItemId" required></select></div>
+            <div class="field"><label for="batchCode">Batch / lot code</label><input id="batchCode" required maxlength="100"></div>
+            <div class="field"><label for="receivedDate">Received date</label><input id="receivedDate" type="date" required></div>
+            <div class="field"><label for="expiryDate">Expiry date</label><input id="expiryDate" type="date" required></div>
+            <div class="field"><label for="vialsReceived">Vials received</label><input id="vialsReceived" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="receiptDosesPerVial">Doses per vial</label><input id="receiptDosesPerVial" type="number" min="1" step="1" required></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Record stock receipt</button></div>
+          </form>
+        </article>
+        <article class="service-card">
+          <h2>Record wasted or expired doses</h2>
+          <p>Stock adjustments are recorded as signed movements; negative inventory is rejected.</p>
+          <form id="movementForm" class="service-form">
+            <div class="field"><label for="movementLotId">Vaccine lot</label><select id="movementLotId" required></select></div>
+            <div class="field"><label for="movementType">Movement</label><select id="movementType" required><option value="wasted">Wasted doses</option><option value="expired">Expired doses</option></select></div>
+            <div class="field"><label for="movementQuantity">Quantity (doses)</label><input id="movementQuantity" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="movementDate">Movement date</label><input id="movementDate" type="date" required></div>
+            <div class="field" data-wide="true"><label for="movementNotes">Reason / notes</label><input id="movementNotes" type="text" maxlength="500"></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Record stock movement</button></div>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+  <script src="../js/api-client.js?v=20261207a" data-api="laravel"></script>
+  <script src="../js/navigation.js?v=20261207c"></script>
+  <script src="../js/data-store.js?v=20261206b"></script>
+  <script src="../js/vaccine-inventory.js?v=20261207b"></script>
+</body>
+</html>

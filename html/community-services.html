@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community Health Services - E-Barangay Health</title>
+  <link rel="stylesheet" href="../css/ui.css?v=20260918e">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/theme-home.css?v=20260918e">
+  <link rel="stylesheet" href="../css/community-services.css?v=20261207c">
+</head>
+<body>
+  <div class="app-container">
+        <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
+        </div>
+        <div class="brand-text">
+          <h2>E-Barangay <span>Health</span></h2>
+          <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">MAIN MENU</span>
+        <ul class="menu-list">
+          <li><a href="home.html"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li><a href="children.html"><i class="fa-solid fa-child"></i><span>Children</span></a></li>
+          <li><a href="mothers.html"><i class="fa-solid fa-person-pregnant"></i><span>Mothers</span></a></li>
+          <li><a href="bites.html"><i class="fa-solid fa-paw"></i><span>Bites &amp; Referrals</span></a></li>
+          <li><a href="community-services.html"><i class="fa-solid fa-hand-holding-medical"></i><span>Community Services</span></a></li>
+          <li><a href="vaccine-inventory.html"><i class="fa-solid fa-syringe"></i><span>Vaccine Inventory</span></a></li>
+        </ul>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">MANAGEMENT</span>
+        <ul class="menu-list">
+          <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i><span>Reports</span></a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="avatar" id="userAvatar"></div>
+          <div class="user-info">
+            <h4 id="userNameDisplay"></h4>
+            <p id="userRoleDisplay" class="user-puroks"></p>
+            <p id="userAssignedPuroks" class="user-puroks" style="display:none"></p>
+          </div>
+        </div>
+        <button class="btn-logout" id="logoutButton" type="button"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="top-header">
+        <div class="header-right" style="margin-left: auto;">
+          <div class="location-tag">
+            <i class="fa-solid fa-location-dot"></i> Brgy. Poblacion, Matanao
+          </div>
+          <div class="icon-btn"><i class="fa-solid fa-bell"></i></div>
+          <div class="time-display">
+            <span class="time" id="clock-time"></span>
+            <span class="date" id="clock-date"></span>
+          </div>
+        </div>
+      </header>
+      <section class="service-page-header">
+        <div>
+          <p class="eyebrow">BARANGAY HEALTH PROGRAMS</p>
+          <h1><i class="fa-solid fa-hand-holding-medical"></i> Community Health Services</h1>
+          <p>Register existing patients and manage service visits, donors, and medicine distribution.</p>
+        </div>
+      </section>
+      <div id="serviceNotice" class="service-notice" role="status" aria-live="polite" hidden></div>
+      <nav id="serviceTabs" class="service-tabs" aria-label="Community health service categories"></nav>
+      <div id="communityServiceRoot"></div>
+    </main>
+  </div>
+  <script src="../js/api-client.js?v=20261207a" data-api="laravel"></script>
+  <script src="../js/navigation.js?v=20261207c"></script>
+  <script src="../js/data-store.js?v=20261206b"></script>
+  <script src="../js/community-services.js?v=20261207b"></script>
+</body>
+</html>

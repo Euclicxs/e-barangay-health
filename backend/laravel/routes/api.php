@@ -6,12 +6,15 @@ use App\Http\Controllers\Api\BiteController;
 use App\Http\Controllers\Api\BootstrapController;
 use App\Http\Controllers\Api\BpController;
 use App\Http\Controllers\Api\ChildController;
+use App\Http\Controllers\Api\CommunityHealthServiceController;
 use App\Http\Controllers\Api\LoginAttemptController;
 use App\Http\Controllers\Api\MaternalController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\PurokController;
 use App\Http\Controllers\Api\ReferralController;
+use App\Http\Controllers\Api\ReportsController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VaccineInventoryController;
 use App\Http\Middleware\AuthenticateApiSession;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
@@ -58,6 +61,19 @@ Route::middleware('web')->group(function (): void {
         Route::delete('/immunizations/{id}', [ChildController::class, 'deleteImmunization'])
             ->whereNumber('id')->name('api.immunizations.destroy');
 
+        Route::get('/vaccine-inventory', [VaccineInventoryController::class, 'index'])
+            ->name('api.vaccine-inventory.index');
+        Route::get('/vaccine-inventory/report.csv', [VaccineInventoryController::class, 'reportCsv'])
+            ->name('api.vaccine-inventory.report');
+        Route::get('/vaccine-inventory/items', [VaccineInventoryController::class, 'items'])
+            ->name('api.vaccine-inventory.items');
+        Route::get('/vaccine-inventory/schedule-rules', [VaccineInventoryController::class, 'rules'])
+            ->name('api.vaccine-inventory.rules');
+        Route::get('/vaccine-inventory/lots', [VaccineInventoryController::class, 'lots'])
+            ->name('api.vaccine-inventory.lots');
+        Route::post('/vaccine-inventory/administrations', [VaccineInventoryController::class, 'administer'])
+            ->name('api.vaccine-inventory.administrations.store');
+
         Route::get('/maternal-records', [MaternalController::class, 'index'])->name('api.maternal.index');
         Route::post('/maternal-records', [MaternalController::class, 'store'])->name('api.maternal.store');
         Route::get('/maternal-records/{id}', [MaternalController::class, 'show'])->whereNumber('id')->name('api.maternal.show');
@@ -98,7 +114,56 @@ Route::middleware('web')->group(function (): void {
         Route::put('/referrals/{id}', [ReferralController::class, 'update'])->whereNumber('id')->name('api.referrals.update');
         Route::delete('/referrals/{id}', [ReferralController::class, 'destroy'])->whereNumber('id')->name('api.referrals.destroy');
 
+        Route::get('/analytics/overview', [ReportsController::class, 'overview'])->name('api.analytics.overview');
+        Route::get('/analytics/puroks', [ReportsController::class, 'puroks'])->name('api.analytics.puroks');
+        Route::get('/analytics/immunization', [ReportsController::class, 'immunization'])->name('api.analytics.immunization');
+        Route::get('/analytics/maternal', [ReportsController::class, 'maternal'])->name('api.analytics.maternal');
+        Route::get('/analytics/blood-pressure', [ReportsController::class, 'bloodPressure'])->name('api.analytics.blood-pressure');
+        Route::get('/analytics/animal-bite', [ReportsController::class, 'animalBite'])->name('api.analytics.animal-bite');
+        Route::get('/analytics/bhw-workload', [ReportsController::class, 'bhwWorkload'])->name('api.analytics.bhw-workload');
+        Route::get('/analytics/prescriptive', [ReportsController::class, 'prescriptive'])->name('api.analytics.prescriptive');
+        Route::get('/analytics/drilldown', [ReportsController::class, 'drilldown'])->name('api.analytics.drilldown');
+        Route::get('/reports/{type}', [ReportsController::class, 'report'])
+            ->whereIn('type', ['patients', 'maternal', 'immunization', 'blood-pressure', 'animal-bites', 'referrals', 'puroks', 'follow-ups', 'bhw-workload'])
+            ->name('api.reports.export');
+
+        Route::get('/community-services/inventory/medicine-lots', [CommunityHealthServiceController::class, 'medicineLots'])
+            ->name('api.community-services.medicine-lots');
+        Route::get('/community-services/{service}/beneficiaries', [CommunityHealthServiceController::class, 'beneficiaries'])
+            ->where('service', 'tuli|dental|blood-letting|free-medicine|family-planning')->name('api.community-services.beneficiaries.index');
+        Route::post('/community-services/{service}/beneficiaries', [CommunityHealthServiceController::class, 'registerBeneficiary'])
+            ->where('service', 'tuli|dental|blood-letting|free-medicine|family-planning')->name('api.community-services.beneficiaries.store');
+        Route::put('/community-services/{service}/beneficiaries/{id}', [CommunityHealthServiceController::class, 'updateBeneficiary'])
+            ->where(['service' => 'tuli|dental|blood-letting|free-medicine|family-planning', 'id' => '[0-9]+'])
+            ->name('api.community-services.beneficiaries.update');
+        Route::delete('/community-services/{service}/beneficiaries/{id}', [CommunityHealthServiceController::class, 'withdrawBeneficiary'])
+            ->where(['service' => 'tuli|dental|blood-letting|free-medicine|family-planning', 'id' => '[0-9]+'])
+            ->name('api.community-services.beneficiaries.destroy');
+        Route::get('/community-services/{service}/records', [CommunityHealthServiceController::class, 'records'])
+            ->where('service', 'tuli|dental|blood-letting|free-medicine|family-planning')->name('api.community-services.records.index');
+        Route::post('/community-services/{service}/records', [CommunityHealthServiceController::class, 'storeRecord'])
+            ->where('service', 'tuli|dental|blood-letting|free-medicine|family-planning')->name('api.community-services.records.store');
+        Route::put('/community-services/{service}/records/{id}', [CommunityHealthServiceController::class, 'updateRecord'])
+            ->where(['service' => 'tuli|dental|blood-letting|free-medicine|family-planning', 'id' => '[0-9]+'])
+            ->name('api.community-services.records.update');
+        Route::delete('/community-services/{service}/records/{id}', [CommunityHealthServiceController::class, 'voidRecord'])
+            ->where(['service' => 'tuli|dental|blood-letting|free-medicine|family-planning', 'id' => '[0-9]+'])
+            ->name('api.community-services.records.destroy');
+
         Route::middleware(RequireAdmin::class)->group(function (): void {
+            Route::post('/vaccine-inventory/items', [VaccineInventoryController::class, 'storeItem'])
+                ->name('api.vaccine-inventory.items.store');
+            Route::put('/vaccine-inventory/items/{id}', [VaccineInventoryController::class, 'updateItem'])
+                ->whereNumber('id')->name('api.vaccine-inventory.items.update');
+            Route::post('/vaccine-inventory/schedule-rules', [VaccineInventoryController::class, 'storeRule'])
+                ->name('api.vaccine-inventory.rules.store');
+            Route::delete('/vaccine-inventory/schedule-rules/{id}', [VaccineInventoryController::class, 'deactivateRule'])
+                ->whereNumber('id')->name('api.vaccine-inventory.rules.destroy');
+            Route::post('/vaccine-inventory/lots', [VaccineInventoryController::class, 'receiveLot'])
+                ->name('api.vaccine-inventory.lots.store');
+            Route::post('/vaccine-inventory/lots/{id}/movements', [VaccineInventoryController::class, 'recordLotMovement'])
+                ->whereNumber('id')->name('api.vaccine-inventory.movements.store');
+
             Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('api.audit-logs.index');
             Route::get('/login-attempts', [LoginAttemptController::class, 'index'])->name('api.login-attempts.index');
 

@@ -15,7 +15,7 @@
 
   <div class="app-container">
     <!-- SIDEBAR -->
-    <aside class="sidebar">
+        <aside class="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-logo">
           <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
@@ -29,25 +29,19 @@
       <div class="menu-section">
         <span class="menu-title">MAIN MENU</span>
         <ul class="menu-list">
-          <li>
-            <a href="home.html"><i class="fa-solid fa-house"></i> Home</a>
-          </li>
-          <li>
-            <a href="children.html"><i class="fa-solid fa-child"></i> Children</a>
-          </li>
-          <li>
-            <a href="mothers.html"><i class="fa-solid fa-person-pregnant"></i> Mothers</a>
-          </li>
-          <li class="active">
-            <a href="bites.html"><i class="fa-solid fa-paw"></i> Bites &amp; Referrals</a>
-          </li>
+          <li><a href="home.html"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li><a href="children.html"><i class="fa-solid fa-child"></i><span>Children</span></a></li>
+          <li><a href="mothers.html"><i class="fa-solid fa-person-pregnant"></i><span>Mothers</span></a></li>
+          <li><a href="bites.html"><i class="fa-solid fa-paw"></i><span>Bites &amp; Referrals</span></a></li>
+          <li><a href="community-services.html"><i class="fa-solid fa-hand-holding-medical"></i><span>Community Services</span></a></li>
+          <li><a href="vaccine-inventory.html"><i class="fa-solid fa-syringe"></i><span>Vaccine Inventory</span></a></li>
         </ul>
       </div>
 
       <div class="menu-section">
         <span class="menu-title">MANAGEMENT</span>
         <ul class="menu-list">
-          <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i> Reports</a></li>
+          <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i><span>Reports</span></a></li>
         </ul>
       </div>
 
@@ -56,9 +50,11 @@
           <div class="avatar" id="userAvatar"></div>
           <div class="user-info">
             <h4 id="userNameDisplay"></h4>
+            <p id="userRoleDisplay" class="user-puroks"></p>
+            <p id="userAssignedPuroks" class="user-puroks" style="display:none"></p>
           </div>
         </div>
-        <button class="btn-logout"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+        <button class="btn-logout" id="logoutButton" type="button"><i class="fa-solid fa-arrow-left"></i> Logout</button>
       </div>
     </aside>
 
@@ -123,7 +119,7 @@
               <option value="mauswagon">Purok Mauswagon</option>
               <option value="countryhomes">Purok Country Homes</option>
               <option value="sanisidro">Purok San Isidro</option>
-              <option value="santonino">Purok Santo Nino</option>
+              <option value="santonino">Purok Santo Niño</option>
               <option value="tahimik">Purok Tahimik</option>
               <option value="bayanihan">Purok Bayanihan</option>
               <option value="pagasa">Purok Pag asa</option>
@@ -132,7 +128,7 @@
               <option value="pobmatanao">Purok Pob Matanao</option>
               <option value="malinawon">Purok Malinawon</option>
               <option value="mahayahay">Purok Mahayahay</option>
-              <option value="santoninovillage">Purok Santo Nino Village</option>
+              <option value="santoninovillage">Purok Santo Niño Village</option>
             </select>
             <select class="select-purok" id="biteStatusSelect">
               <option value="all">All PEP Statuses</option>
@@ -196,7 +192,7 @@
               <option value="mauswagon">Purok Mauswagon</option>
               <option value="countryhomes">Purok Country Homes</option>
               <option value="sanisidro">Purok San Isidro</option>
-              <option value="santonino">Purok Santo Nino</option>
+              <option value="santonino">Purok Santo Niño</option>
               <option value="tahimik">Purok Tahimik</option>
               <option value="bayanihan">Purok Bayanihan</option>
               <option value="pagasa">Purok Pag asa</option>
@@ -205,7 +201,7 @@
               <option value="pobmatanao">Purok Pob Matanao</option>
               <option value="malinawon">Purok Malinawon</option>
               <option value="mahayahay">Purok Mahayahay</option>
-              <option value="santoninovillage">Purok Santo Nino Village</option>
+              <option value="santoninovillage">Purok Santo Niño Village</option>
             </select>
             <select class="select-purok" id="referralStatusSelect">
               <option value="all">All Referral Statuses</option>
@@ -314,7 +310,7 @@
             <option value="Mauswagon">Purok Mauswagon</option>
             <option value="Countryhomes">Purok Country Homes</option>
             <option value="Sanisidro">Purok San Isidro</option>
-            <option value="Santonino">Purok Santo Nino</option>
+            <option value="Santonino">Purok Santo Niño</option>
             <option value="Tahimik">Purok Tahimik</option>
             <option value="Bayanihan">Purok Bayanihan</option>
             <option value="Pagasa">Purok Pag asa</option>
@@ -323,7 +319,7 @@
             <option value="Pobmatanao">Purok Pob Matanao</option>
             <option value="Malinawon">Purok Malinawon</option>
             <option value="Mahayahay">Purok Mahayahay</option>
-            <option value="Santoninovillage">Purok Santo Nino Village</option>
+            <option value="Santoninovillage">Purok Santo Niño Village</option>
           </select>
         </div>
 
@@ -476,7 +472,7 @@
             <option value="Mauswagon">Purok Mauswagon</option>
             <option value="Countryhomes">Purok Country Homes</option>
             <option value="Sanisidro">Purok San Isidro</option>
-            <option value="Santonino">Purok Santo Nino</option>
+            <option value="Santonino">Purok Santo Niño</option>
             <option value="Tahimik">Purok Tahimik</option>
             <option value="Bayanihan">Purok Bayanihan</option>
             <option value="Pagasa">Purok Pag asa</option>
@@ -485,7 +481,7 @@
             <option value="Pobmatanao">Purok Pob Matanao</option>
             <option value="Malinawon">Purok Malinawon</option>
             <option value="Mahayahay">Purok Mahayahay</option>
-            <option value="Santoninovillage">Purok Santo Nino Village</option>
+            <option value="Santoninovillage">Purok Santo Niño Village</option>
           </select>
         </div>
 
@@ -785,9 +781,10 @@
 
   <script src="../js/purok-data.js?v=20260912c"></script>
   <script src="../js/html-utils.js?v=20261126a"></script>
-  <script src="../js/api-client.js?v=20261203a"></script>
-  <script src="../js/data-store.js?v=20261203a"></script>
+  <script src="../js/api-client.js?v=20261207a" data-api="laravel"></script>
+  <script src="../js/navigation.js?v=20261207c"></script>
+  <script src="../js/data-store.js?v=20261206b"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="../js/bite-referral.js?v=20261125h"></script>
+  <script src="../js/bite-referral.js?v=20261206b"></script>
 </body>
 </html>

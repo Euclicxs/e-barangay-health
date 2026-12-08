@@ -10,6 +10,7 @@ const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { createBiteReferralFixtures } = require('./fixtures/bite-referral-records');
 
 let testsPassed = 0;
 let testsFailed = 0;
@@ -69,6 +70,7 @@ async function buildWindowHarness(assignedPuroks, preModuleScript = '') {
   // Load the shared dataset first, then the module logic
   const dataSrc = fs.readFileSync(path.join(__dirname, '../js/purok-data.js'), 'utf-8');
   new vm.Script(dataSrc).runInContext(context);
+  new vm.Script(`Object.assign(purokData, ${JSON.stringify(createBiteReferralFixtures())});`).runInContext(context);
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf-8')).runInContext(context);
   if (preModuleScript) new vm.Script(preModuleScript).runInContext(context);
 
@@ -150,11 +152,11 @@ async function runTests() {
   console.log('='.repeat(60));
   console.log('Verifies registry/referral tables, status summaries, tabs, modals & purok scoping\n');
 
-  await test('Data helpers expose 12 bite + 10 referral records', async () => {
+  await test('Data helpers expose records supplied by the test API fixture', async () => {
     const { dom, window } = await buildWindowHarness(null);
     try {
-      expect(window.getAnimalBiteRecords().length).toBe(12);
-      expect(window.getReferralRecords().length).toBe(10);
+      expect(window.getAnimalBiteRecords().length).toBe(3);
+      expect(window.getReferralRecords().length).toBe(3);
     } finally {
       dom.window.close();
     }
@@ -164,7 +166,7 @@ async function runTests() {
     const { dom, document } = await buildWindowHarness(null);
     try {
       const rows = document.querySelectorAll('#biteTbody tr');
-      expect(rows.length).toBe(10); // default page size (12 total, paginated)
+      expect(rows.length).toBe(3); // All test records fit on the default page.
 
       const due = document.getElementById('biteDueCount').textContent;
       const ongoing = document.getElementById('biteOngoingCount').textContent;
@@ -175,11 +177,11 @@ async function runTests() {
       // PEP statuses are date-relative: a record's nextPepDate can move it
       // between "Due" and "On-going" as the calendar advances. Assert the
       // date-independent totals and the combined due+ongoing count instead.
-      expect(Number(due) + Number(ongoing)).toBe(7);
-      expect(complete).toBe('3');
-      expect(referred).toBe('2');
-      expect(tabCount).toBe('12');
-      expect(document.getElementById('bitePagerInfo').textContent).toContain('of 12');
+      expect(Number(due) + Number(ongoing)).toBe(2);
+      expect(complete).toBe('1');
+      expect(referred).toBe('0');
+      expect(tabCount).toBe('3');
+      expect(document.getElementById('bitePagerInfo').textContent).toContain('of 3');
     } finally {
       dom.window.close();
     }
@@ -189,13 +191,13 @@ async function runTests() {
     const { dom, document } = await buildWindowHarness(null);
     try {
       const rows = document.querySelectorAll('#referralTbody tr');
-      expect(rows.length).toBe(10);
+      expect(rows.length).toBe(3);
 
-      expect(document.getElementById('refPendingCount').textContent).toBe('4');
-      expect(document.getElementById('refAcceptedCount').textContent).toBe('3');
-      expect(document.getElementById('refCompletedCount').textContent).toBe('2');
-      expect(document.getElementById('refRejectedCount').textContent).toBe('1');
-      expect(document.getElementById('referralTabCount').textContent).toBe('10');
+      expect(document.getElementById('refPendingCount').textContent).toBe('1');
+      expect(document.getElementById('refAcceptedCount').textContent).toBe('1');
+      expect(document.getElementById('refCompletedCount').textContent).toBe('1');
+      expect(document.getElementById('refRejectedCount').textContent).toBe('0');
+      expect(document.getElementById('referralTabCount').textContent).toBe('3');
     } finally {
       dom.window.close();
     }
@@ -340,9 +342,9 @@ async function runTests() {
       search.value = 'Bernal';
       search.dispatchEvent(new window.Event('input', { bubbles: true }));
       const rows = document.querySelectorAll('#biteTbody tr');
-      expect(rows.length).toBeLessThan(12);
+      expect(rows.length).toBeLessThan(3);
       const info = document.getElementById('bitePagerInfo').textContent;
-      expect(info).not.toContain('of 12');
+      expect(info).not.toContain('of 3');
     } finally {
       dom.window.close();
     }

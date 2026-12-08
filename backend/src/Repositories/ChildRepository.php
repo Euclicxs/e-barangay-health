@@ -150,7 +150,7 @@ final class ChildRepository extends BaseRepository
 
             $guardianId = (int) $this->val($data, ['guardian_patient_id'], 0) ?: null;
             if (!$guardianId) {
-                $guardianName = (string) $this->val($data, ['guardian_name', 'motherGuardian'], '');
+                $guardianName = (string) $this->val($data, ['guardian_name', 'guardianName', 'motherGuardian'], '');
                 if ($guardianName !== '') {
                     $guardianId = $this->findGuardianByName($guardianName);
                 }
@@ -222,9 +222,9 @@ final class ChildRepository extends BaseRepository
             $params = [];
             $map = [
                 'birth_date' => ['birth_date', 'birthDate', 'nullableDate'],
-                'sex' => ['sex', 'sex'],
-                'address' => ['address', 'raw'],
-                'contact' => ['contact', 'raw'],
+                'sex' => ['sex', 'sex', 'sex'],
+                'address' => ['address', 'address', 'raw'],
+                'contact' => ['contact', 'contact', 'raw'],
                 'last_visit_date' => ['last_visit_date', 'lastVisitDate', 'nullableDate'],
                 'next_visit_date' => ['next_visit_date', 'nextVisitDate', 'nullableDate'],
                 'weight_kg' => ['weight_kg', 'weight', 'nullableNumber'],

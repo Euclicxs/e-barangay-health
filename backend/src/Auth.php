@@ -24,7 +24,8 @@ final class Auth
 
         $app = self::cfg();
         $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (($_SERVER['SERVER_PORT'] ?? '') === '443');
+            || (($_SERVER['SERVER_PORT'] ?? '') === '443')
+            || ((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
         session_name($app['session_name'] ?? 'EBH_SESSION');
         session_set_cookie_params([

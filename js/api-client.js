@@ -148,12 +148,39 @@
     return err.message || String(err);
   }
 
+  function resolveLaravelBase() {
+    try {
+      const script = document.currentScript;
+      if (script) {
+        if (script.dataset.laravelBase) return script.dataset.laravelBase.replace(/\/$/, '');
+        if (script.dataset.laravelPort) {
+          return `${global.location.protocol}//${global.location.hostname}:${script.dataset.laravelPort}/api`;
+        }
+        if (script.src) {
+          // XAMPP split: Apache on :80 runs PHP 8.2 (static pages + legacy API),
+          // while Laravel 13 needs PHP 8.3 and is served on :8081
+          // (see conf/extra/httpd-php83-laravel.conf). Pointing Laravel calls at
+          // the same-origin :80 path fatals with a PHP version error, so default
+          // to the :8081 API unless the page itself is already served from there.
+          // Cookies ignore ports, so the Laravel session cookie still applies.
+          if (global.location.port === '8081') {
+            return new URL('../backend/laravel/public/api', script.src).href.replace(/\/$/, '');
+          }
+          return `${global.location.protocol}//${global.location.hostname}:8081/api`;
+        }
+      }
+    } catch (err) {
+      /* ignore and use fallback */
+    }
+    if (global.location.port !== '8081') {
+      return `${global.location.protocol}//${global.location.hostname}:8081/api`;
+    }
+    return new URL('../backend/laravel/public/api', global.location.href).href.replace(/\/$/, '');
+  }
+
   const legacyBase = resolveLegacyBase();
   const script = document.currentScript;
-  const laravelPort = script && script.dataset.laravelPort
-    ? script.dataset.laravelPort
-    : '8081';
-  const laravelBase = `${global.location.protocol}//${global.location.hostname}:${laravelPort}/api`;
+  const laravelBase = resolveLaravelBase();
 
   global.LaravelApiClient = global.LaravelApiClient
     || createClient(laravelBase, 'include');

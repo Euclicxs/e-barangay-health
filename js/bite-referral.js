@@ -1,28 +1,20 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const escapeHtml = window.escapeHtml;
-  // Wait for the API-backed dataset before rendering anything.
+  // Wait for the API-backed dataset (non-fatal on network errors; auth is checked below).
   if (window.AppData && typeof window.AppData.ready === 'function') {
-    try {
-      await window.AppData.ready;
-    } catch (err) {
-      console.error('Unable to load data from the server:', err);
-      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
-      return;
-    }
+    try { await window.AppData.ready; } catch (err) { console.error('Unable to load data from the server:', err); }
   }
 
-  // Require a verified server session. Admin and BHW roles remain scope-controlled by the API.
+  // Require a verified server session (admin or BHW). Redirect ONLY on confirmed 401/unauthorized.
   try {
     const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
-    if (!me || !me.user || !['bhw', 'admin'].includes(me.user.role)) {
-      window.location.href = '/e-barangay-health/html/index.html';
-      return;
-    }
-    if (window.AppData && typeof window.AppData.refresh === 'function') {
-      await window.AppData.refresh();
-    }
+    if (!me || !me.user) { window.location.href = 'index.html'; return; }
+    if (!['bhw', 'admin'].includes(me.user.role)) { window.location.href = 'index.html'; return; }
+    if (window.AppData && typeof window.AppData.refresh === 'function') { try { await window.AppData.refresh(); } catch (e) { if (e && e.status === 401) { window.location.href='index.html'; return; } console.error(e); } }
   } catch (err) {
-    window.location.href = '/e-barangay-health/html/index.html';
+    if (err && err.status === 401) { window.location.href = 'index.html'; return; }
+    console.error('Unable to verify session:', err);
+    window.alert((window.ApiClient && window.ApiClient.errorMessage) ? window.ApiClient.errorMessage(err) : 'Unable to verify session. Please check the server connection.');
     return;
   }
 
@@ -45,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Logout functionality
-  const logoutBtn = document.querySelector('.btn-logout');
+  const logoutBtn = document.getElementById('logoutButton') || document.querySelector('.btn-logout');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
@@ -667,8 +659,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (encodeReferralForm) {
     encodeReferralForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!biteApi()) {
-        window.alert('The Laravel API client failed to load. Please refresh the page.');
+      if (!api()) {
+        window.alert('The API client failed to load. Please refresh the page.');
         return;
       }
 
@@ -804,7 +796,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const refId = slipRefId(rec);
     const qrToken = slipVal(rec.qr_token || rec.qrToken);
-    const payload = qrToken !== '&mdash;' && qrToken
+    const payload = qrToken !== '—' && qrToken
       ? `EBH-REF:${qrToken}`
       : `EBH-REF:${refId}`;
     const qrHost = document.getElementById('slipQrCode');
@@ -937,8 +929,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.alert('Error: No animal bite case selected');
         return;
       }
-      if (!api()) {
-        window.alert('The API client failed to load. Please refresh the page.');
+      if (!biteApi()) {
+        window.alert('The Laravel API client failed to load. Please refresh the page.');
         return;
       }
 

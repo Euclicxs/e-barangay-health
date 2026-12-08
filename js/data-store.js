@@ -110,31 +110,31 @@
   async function load() {
     if (!apiReady()) {
       state.loaded = true;
+      state.error = new Error('API client is unavailable on this page.');
       return;
     }
     try {
-      // /auth/me is available even while a forced password change is pending
-      // and gives us the CSRF token needed for the change-password call.
+      // /auth/me initializes the CSRF token used by later API writes.
       const me = await Api.get('/auth/me');
       state.csrf = (me && me.csrf) || null;
       if (state.csrf) Api.setCsrfToken(state.csrf);
       state.user = normalizeUser(me && me.user);
+      try { sessionStorage.setItem('ebh.role', state.user ? state.user.role : ''); } catch (e) {}
 
       const data = await Api.get('/bootstrap');
       applyBootstrap(data);
     } catch (err) {
       if (err && err.status === 401) {
         state.user = null;
+        state.error = null;
         state.loaded = true;
+        try { sessionStorage.removeItem('ebh.role'); } catch (e) {}
         return;
       }
-      if (err && err.code === 'FORBIDDEN' && err.details && err.details.reason === 'PASSWORD_CHANGE_REQUIRED') {
-        state.loaded = true;
-        return;
-      }
+      // Network/server errors must NOT look like an auth failure; pages decide how to surface them.
       state.error = err;
       state.loaded = true;
-      throw err;
+      console.error('AppData bootstrap failed:', err);
     }
   }
 
@@ -185,6 +185,9 @@
   function validateSession(requiredUserType) {
     const session = getSession();
     if (!session) {
+      // Only redirect when we definitively know there is no authenticated server user.
+      // A transient bootstrap/network error leaves state.user null but should not bounce to login.
+      if (state.error) return false;
       global.location.href = 'index.html';
       return false;
     }
@@ -285,6 +288,7 @@
 
     state.user = null;
     state.csrf = null;
+    try { sessionStorage.removeItem('ebh.role'); } catch (e) {}
     state.users = [];
     state.admin = null;
     state.loaded = false;

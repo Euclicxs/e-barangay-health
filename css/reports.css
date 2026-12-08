@@ -1,4 +1,4 @@
-﻿
+
 .page-title-section {
   margin-bottom: 16px;
 }
@@ -2381,3 +2381,30 @@ button i,
   }
 }
 
+
+/* Single-column chart rows (e.g. Vaccination Coverage by Purok) */
+.charts-two-col.charts-single-col { grid-template-columns: 1fr; }
+.charts-two-col.charts-equal-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.reports-kpi-grid { grid-template-columns: repeat(4, minmax(170px, 1fr)); }
+.reports-kpi-grid .report-card-header { margin-bottom: 0; }
+.reports-kpi-grid .report-card-header h3 { font-size: 1.5rem; margin: 0 0 4px; }
+.reports-kpi-grid .report-card-header p { margin: 0; text-transform: capitalize; font-size: .84rem; }
+.filter-quick-btns { flex-wrap: wrap; align-items: center; }
+.filter-quick-btns select,
+.filter-quick-btns input[type="date"] {
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+  background: #fff;
+  color: #1e293b;
+}
+@media (max-width: 992px) {
+  .charts-two-col.charts-equal-col { grid-template-columns: 1fr; }
+  .reports-kpi-grid { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .reports-kpi-grid { grid-template-columns: 1fr; }
+}
+.vaccination-coverage-chart { height: 380px; }

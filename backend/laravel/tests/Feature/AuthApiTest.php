@@ -43,8 +43,8 @@ class AuthApiTest extends TestCase
             $table->char('session_id_hash', 64)->unique();
             $table->string('ip', 45)->nullable();
             $table->string('user_agent', 255)->nullable();
-            $table->timestamp('created_at');
-            $table->timestamp('last_activity_at');
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('last_activity_at')->useCurrent();
             $table->dateTime('expires_at');
             $table->dateTime('revoked_at')->nullable();
         });
@@ -57,7 +57,7 @@ class AuthApiTest extends TestCase
             $table->string('user_agent', 255)->nullable();
             $table->string('status', 16);
             $table->string('failure_reason', 120)->nullable();
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
         });
 
         Schema::create('audit_logs', function (Blueprint $table): void {
@@ -72,7 +72,7 @@ class AuthApiTest extends TestCase
             $table->text('new_value')->nullable();
             $table->string('ip', 45)->nullable();
             $table->string('user_agent', 255)->nullable();
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
         });
 
         Schema::create('puroks', function (Blueprint $table): void {
@@ -142,6 +142,16 @@ class AuthApiTest extends TestCase
             $table->unsignedInteger('created_by')->nullable();
             $table->timestamps();
             $table->unique(['child_id', 'vaccine', 'dose']);
+        });
+
+        Schema::create('inventory_movements', function (Blueprint $table): void {
+            $table->bigIncrements('id');
+            $table->unsignedBigInteger('item_id')->nullable();
+            $table->unsignedBigInteger('lot_id')->nullable();
+            $table->string('movement_type', 24)->nullable();
+            $table->decimal('quantity_delta', 14, 3)->nullable();
+            $table->unsignedInteger('immunization_record_id')->nullable();
+            $table->string('reference_code', 100)->nullable();
         });
 
         Schema::create('maternal_records', function (Blueprint $table): void {
@@ -477,9 +487,9 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('data.admin.username', 'admin');
     }
 
-    public function test_password_change_clears_forced_change_flag_and_uses_csrf(): void
+    public function test_user_can_change_password_optionally_with_csrf(): void
     {
-        $user = $this->createUser(mustChangePassword: true);
+        $user = $this->createUser();
 
         $login = $this->postJson('/api/auth/login', [
             'username' => 'test-bhw',
@@ -508,7 +518,7 @@ class AuthApiTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['user_id' => $user->id, 'action' => 'change_password']);
     }
 
-    public function test_forced_password_change_blocks_other_authenticated_routes(): void
+    public function test_legacy_forced_password_change_flag_does_not_block_authenticated_routes(): void
     {
         $this->createUser(mustChangePassword: true);
         $login = $this->postJson('/api/auth/login', [
@@ -520,8 +530,40 @@ class AuthApiTest extends TestCase
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->getJson('/api/test/protected')
-            ->assertForbidden()
-            ->assertJsonPath('error.details.reason', 'PASSWORD_CHANGE_REQUIRED');
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
+
+    public function test_new_user_can_login_with_the_admin_assigned_password_without_changing_it(): void
+    {
+        [, $adminCookie, $csrf] = $this->adminSession();
+        $purokId = DB::table('puroks')->insertGetId([
+            'purok_key' => 'assigned-purok',
+            'name' => 'Assigned Purok',
+        ]);
+
+        $created = $this->withCredentials()
+            ->withCookie($adminCookie->getName(), $adminCookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->postJson('/api/users', [
+                'firstName' => 'Direct',
+                'lastName' => 'Login',
+                'assignedPuroks' => [$purokId],
+            ])->assertCreated()
+            ->assertJsonPath('data.must_change_password', false);
+
+        $login = $this->postJson('/api/auth/login', [
+            'username' => 'directlogin',
+            'password' => 'directlogin123',
+        ])->assertOk()
+            ->assertJsonPath('data.mustChangePassword', false);
+        $userCookie = $this->sessionCookie($login);
+
+        $this->withCredentials()
+            ->withCookie($userCookie->getName(), $userCookie->getValue())
+            ->getJson('/api/test/protected')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
     }
 
     public function test_idle_timeout_revokes_an_existing_session(): void
@@ -770,7 +812,7 @@ class AuthApiTest extends TestCase
                 'assignedPuroks' => [$firstPurok],
             ])->assertCreated()
             ->assertJsonPath('data.username', 'newuser')
-            ->assertJsonPath('data.must_change_password', true)
+            ->assertJsonPath('data.must_change_password', false)
             ->assertJsonPath('data.assigned_puroks.0.purok_key', 'purok-one');
         $userId = $created->json('data.id');
 
@@ -850,9 +892,10 @@ class AuthApiTest extends TestCase
             ->withHeader('X-CSRF-Token', $csrf)
             ->postJson('/api/users/'.$userId.'/reset-password', ['password' => 'replacement-password'])
             ->assertOk()
-            ->assertJsonPath('data.must_change_password', true);
+            ->assertJsonPath('data.must_change_password', false);
         $userRow = DB::table('users')->where('id', $userId)->first();
         $this->assertTrue(password_verify('replacement-password', $userRow->password_hash));
+        $this->assertFalse((bool) $userRow->must_change_password);
 
         $this->withCredentials()
             ->withCookie($cookie->getName(), $cookie->getValue())
@@ -956,11 +999,26 @@ class AuthApiTest extends TestCase
             ->withCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-CSRF-Token', $csrf)
             ->putJson('/api/immunizations/'.$immunizationId, ['status' => 'administered'])
-            ->assertOk()
-            ->assertJsonPath('data.updated', true);
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'USE_VACCINE_INVENTORY');
+        $this->assertDatabaseHas('immunization_records', [
+            'id' => $immunizationId,
+            'status' => 'scheduled',
+        ]);
+
+        DB::table('immunization_records')->where('id', $immunizationId)->update([
+            'status' => 'administered',
+            'administered_date' => '2026-02-01',
+        ]);
+        $this->withCredentials()
+            ->withCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-CSRF-Token', $csrf)
+            ->putJson('/api/children/'.$childId, ['vaccines' => ['BCG']])
+            ->assertOk();
         $this->assertDatabaseHas('immunization_records', [
             'id' => $immunizationId,
             'status' => 'administered',
+            'administered_date' => '2026-02-01',
         ]);
 
         $maternal = $this->withCredentials()

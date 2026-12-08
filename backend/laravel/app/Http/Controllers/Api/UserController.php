@@ -144,7 +144,7 @@ class UserController extends Controller
                     'dob' => $data['dob'] ?? null,
                     'receiving_facility' => $role === 'receiving' ? $facility : null,
                     'status' => $status,
-                    'must_change_password' => true,
+                    'must_change_password' => false,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -356,8 +356,8 @@ class UserController extends Controller
         DB::transaction(function () use ($id, $password, $actor, $request): void {
             DB::table('users')->where('id', $id)->update([
                 'password_hash' => password_hash($password, PASSWORD_ARGON2ID),
-                'must_change_password' => true,
-                'password_changed_at' => null,
+                'must_change_password' => false,
+                'password_changed_at' => now(),
                 'updated_at' => now(),
             ]);
             $this->revokeSessions($id);
@@ -367,7 +367,7 @@ class UserController extends Controller
                 'users',
                 $id,
                 null,
-                ['must_change_password' => true],
+                ['must_change_password' => false],
                 $request,
             );
         });

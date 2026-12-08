@@ -20,6 +20,26 @@ if (!is_file($fixtureFile)) {
 
 $fixture = json_decode(file_get_contents($fixtureFile), true);
 $puroks = $fixture['puroks'] ?? [];
+$fallbackPuroks = [
+    'panaghiusa' => ['name' => 'Panaghiusa', 'households' => 0],
+    'mauswagon' => ['name' => 'Mauswagon', 'households' => 0],
+    'countryhomes' => ['name' => 'Country Homes', 'households' => 0],
+    'sanisidro' => ['name' => 'San Isido', 'households' => 0],
+    'santonino' => ['name' => 'Santo Niño', 'households' => 0],
+    'tahimik' => ['name' => 'Tahimik', 'households' => 0],
+    'bayanihan' => ['name' => 'Bayanihan', 'households' => 0],
+    'pagasa' => ['name' => 'Pag-Asa', 'households' => 0],
+    'pagibig' => ['name' => 'Pag-Ibig', 'households' => 0],
+    'acacia' => ['name' => 'Acacia', 'households' => 0],
+    'pobmatanao' => ['name' => 'Pob Matanao', 'households' => 0],
+    'malinawon' => ['name' => 'Maliwanon', 'households' => 0],
+    'mahayahay' => ['name' => 'Mahayahay', 'households' => 0],
+    'santoninovillage' => ['name' => 'Santo Niño Village', 'households' => 0],
+    'sampaguita' => ['name' => 'Sampaguita', 'households' => 0],
+];
+if ($puroks === []) {
+    $puroks = $fallbackPuroks;
+}
 
 $pdo = Database::pdo();
 
@@ -78,7 +98,7 @@ try {
         null,
         null,
         'active',
-        1,
+        0,
     ]);
     $adminId = (int) $pdo->lastInsertId();
 

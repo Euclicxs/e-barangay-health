@@ -1,29 +1,20 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const escapeHtml = window.escapeHtml;
-  // Wait for the API-backed dataset before rendering anything.
+  // Wait for the API-backed dataset (non-fatal on network errors; auth is checked below).
   if (window.AppData && typeof window.AppData.ready === 'function') {
-    try {
-      await window.AppData.ready;
-    } catch (err) {
-      console.error('Unable to load data from the server:', err);
-      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
-      return;
-    }
+    try { await window.AppData.ready; } catch (err) { console.error('Unable to load data from the server:', err); }
   }
 
-  // Validate session - must be admin user. Rehydrate once directly so a
-  // slow/failed bootstrap cannot turn a valid server session into a redirect.
+  // Validate admin session. Redirect ONLY on confirmed 401/unauthorized.
   try {
     const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
-    if (!me || !me.user || me.user.role !== 'admin') {
-      window.location.href = 'index.html';
-      return;
-    }
-    if (window.AppData && typeof window.AppData.refresh === 'function') {
-      await window.AppData.refresh();
-    }
+    if (!me || !me.user) { window.location.href = 'index.html'; return; }
+    if (me.user.role !== 'admin') { window.location.href = me.user.role === 'bhw' ? 'home.html' : 'index.html'; return; }
+    if (window.AppData && typeof window.AppData.refresh === 'function') { try { await window.AppData.refresh(); } catch (e) { if (e && e.status === 401) { window.location.href='index.html'; return; } console.error(e); } }
   } catch (err) {
-    window.location.href = 'index.html';
+    if (err && err.status === 401) { window.location.href = 'index.html'; return; }
+    console.error('Unable to verify admin session:', err);
+    window.alert((window.ApiClient && window.ApiClient.errorMessage) ? window.ApiClient.errorMessage(err) : 'Unable to verify session. Please check the server connection.');
     return;
   }
 
@@ -32,17 +23,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
     if (!session) return;
 
-    const userName = getCurrentUserName();
-    const adminUserNameElement = document.getElementById('adminUserName');
-    const adminUserRoleElement = document.getElementById('adminUserRole');
+    const userName = getCurrentUserName() || 'System Administrator';
+    const nameEl = document.getElementById('userNameDisplay') || document.getElementById('adminUserName');
+    const roleEl = document.getElementById('userRoleDisplay') || document.getElementById('adminUserRole');
+    const avatarEl = document.getElementById('userAvatar');
 
-    if (adminUserNameElement) {
-      adminUserNameElement.textContent = userName;
-    }
-
-    if (adminUserRoleElement) {
-      adminUserRoleElement.textContent = 'System Administrator';
-    }
+    if (nameEl) nameEl.textContent = userName;
+    if (roleEl) roleEl.textContent = 'Admin Access';
+    if (avatarEl) avatarEl.textContent = (userName.charAt(0) || 'A').toUpperCase();
   }
 
   // BHW accounts are hydrated by data-store.js from the API.
@@ -68,6 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     await refreshLoginHistory();
     reloadUsersFromStore();
+    populatePurokMasterFilter();
     updateStats();
     filterUsers();
   }
@@ -137,7 +126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnCloseDeleteModal = document.getElementById('btnCloseDeleteModal');
   const btnCancelDeleteModal = document.getElementById('btnCancelDeleteModal');
   const btnConfirmDelete = document.getElementById('btnConfirmDelete');
-  const logoutBtn = document.querySelector('.btn-logout');
+  const logoutBtn = document.getElementById('logoutButton') || document.querySelector('.btn-logout');
 
   let currentDeleteUserId = null;
 
@@ -159,24 +148,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     contentSections.forEach(section => {
       section.classList.toggle('active', section.id === sectionName);
     });
+
+    if (sectionId === 'data-analytics') {
+      const analyticsTab = document.querySelector('[data-reports-tab="analytics"][aria-selected="true"]');
+      if (analyticsTab && typeof renderAnalytics === 'function') {
+        try { renderAnalytics(); } catch (err) { console.error('Unable to render local analytics:', err); }
+      }
+      document.dispatchEvent(new CustomEvent('reports:refresh'));
+    }
   }
 
   navLinks.forEach(link => {
     link.addEventListener('click', (e) => {
-      e.preventDefault();
       const sectionId = link.getAttribute('data-section');
+      if (!sectionId) return; // real links (Community Services / Vaccine Inventory) navigate normally
+      e.preventDefault();
       showSection(sectionId);
+      try { history.replaceState(null, '', '#' + sectionId); } catch (err) { window.location.hash = sectionId; }
     });
   });
 
-  // Support deep-linking: admin.html#data-analytics-section
-  if (window.location.hash && window.location.hash.indexOf('#') === 0) {
-    const targetSectionId = window.location.hash.replace('#', '');
-    const matchedLink = Array.from(navLinks).find(l => l.getAttribute('data-section') && `${l.getAttribute('data-section')}-section` === targetSectionId);
-    if (matchedLink) {
-      showSection(matchedLink.getAttribute('data-section'));
-    }
+  // Support deep-linking: admin.html#data-analytics or #data-analytics-section
+  function applyHashSection() {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    if (!raw) return false;
+    const sectionId = raw.endsWith('-section') ? raw.slice(0, -('-section'.length)) : raw;
+    const matchedLink = Array.from(navLinks).find(l => l.getAttribute('data-section') === sectionId);
+    if (matchedLink) { showSection(sectionId); return true; }
+    return false;
   }
+  if (!applyHashSection()) { /* keep default User Management */ }
+  window.addEventListener('hashchange', applyHashSection);
 
   // Update stats
   function updateStats() {
@@ -189,10 +191,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       new Date(login.timestamp) > twentyFourHoursAgo && login.status === 'success'
     ).length;
 
-    document.getElementById('totalUsers').textContent = totalUsers;
-    document.getElementById('activeUsers').textContent = activeUsers;
-    document.getElementById('inactiveUsers').textContent = inactiveUsers;
-    document.getElementById('recentLogins').textContent = recentLogins;
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText('totalUsers', totalUsers);
+    setText('activeUsers', activeUsers);
+    setText('inactiveUsers', inactiveUsers);
+    setText('recentLogins', recentLogins);
   }
 
   // Render users table
@@ -229,6 +232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function renderUsers(users = bhwUsers) {
+    if (!usersTableBody) return;
     usersTableBody.innerHTML = '';
     
     users.forEach(user => {
@@ -245,7 +249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       row.innerHTML = `
         <td><strong>${userId}</strong></td>
         <td>${escapeHtml(fullName)}</td>
-        <td>${escapeHtml(user.contact || '')}</td>
+        <td>${escapeHtml(user.contact || 'Unassigned')}</td>
         <td>${escapeHtml(dobText)}</td>
         ${purokAssignmentsCell(user)}
         <td><span class="status-badge status-${escapeHtml(status)}">${escapeHtml(status.charAt(0).toUpperCase() + status.slice(1))}</span></td>
@@ -287,6 +291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Render login history
   function renderLoginHistory(history = loginHistory) {
+    if (!historyTableBody) return;
     historyTableBody.innerHTML = '';
     
     history.forEach(login => {
@@ -324,7 +329,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Filter users
   function filterUsers() {
     const searchTerm = searchUsers ? searchUsers.value.toLowerCase() : '';
-    const statusFilter = filterStatus.value;
+    const statusFilter = filterStatus ? filterStatus.value : 'all';
 
     let filteredUsers = bhwUsers.filter(user => {
       const fullName = user.middleInitial 
@@ -345,7 +350,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Filter login history
   function filterHistory() {
-    const filterValue = historyFilter.value;
+    const filterValue = historyFilter ? historyFilter.value : 'all';
     const now = new Date();
     let filteredHistory = loginHistory;
 
@@ -449,7 +454,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const user = bhwUsers.find(u => u.id === userId);
     if (!user || !api()) return;
     const autoPassword = generatePassword(user.firstName, user.lastName);
-    if (!window.confirm(`Reset the password for ${user.firstName} ${user.lastName} to:\n\n${autoPassword}\n\nThey will be asked to change it at next login.`)) {
+    if (!window.confirm(`Reset the password for ${user.firstName} ${user.lastName} to:\n\n${autoPassword}`)) {
       return;
     }
     try {
@@ -567,16 +572,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Event listeners
-  btnAddUser.addEventListener('click', openAddUserModal);
-  btnCloseUserModal.addEventListener('click', closeUserModal);
-  btnCancelUserModal.addEventListener('click', closeUserModal);
-  btnCloseDeleteModal.addEventListener('click', closeDeleteModal);
-  btnCancelDeleteModal.addEventListener('click', closeDeleteModal);
-  btnConfirmDelete.addEventListener('click', deleteUser);
+  if (btnAddUser) btnAddUser.addEventListener('click', openAddUserModal);
+  if (btnCloseUserModal) btnCloseUserModal.addEventListener('click', closeUserModal);
+  if (btnCancelUserModal) btnCancelUserModal.addEventListener('click', closeUserModal);
+  if (btnCloseDeleteModal) btnCloseDeleteModal.addEventListener('click', closeDeleteModal);
+  if (btnCancelDeleteModal) btnCancelDeleteModal.addEventListener('click', closeDeleteModal);
+  if (btnConfirmDelete) btnConfirmDelete.addEventListener('click', deleteUser);
 
   if (searchUsers) searchUsers.addEventListener('input', filterUsers);
-  filterStatus.addEventListener('change', filterUsers);
-  historyFilter.addEventListener('change', filterHistory);
+  if (filterStatus) filterStatus.addEventListener('change', filterUsers);
+  if (historyFilter) historyFilter.addEventListener('change', filterHistory);
   const auditActionFilter = document.getElementById('auditActionFilter');
   if (auditActionFilter) auditActionFilter.addEventListener('change', refreshAuditTrail);
 
@@ -622,8 +627,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // PUROK MASTERLISTS MODULE
   // ============================================================
 
-  const purokTabs = document.querySelectorAll('.purok-tab');
   const purokMasterFilter = document.getElementById('purokMasterFilter');
+
+  // Build the masterlist dropdown from the live purok dataset so every active
+  // Purok (including server-only entries such as Sampaguita) is selectable.
+  function populatePurokMasterFilter() {
+    if (!purokMasterFilter || typeof purokData === 'undefined') return;
+    const current = purokMasterFilter.value || 'all';
+    purokMasterFilter.innerHTML = '<option value="all">All Puroks</option>' +
+      Object.keys(purokData).map(key => `<option value="${escapeHtml(key)}">${escapeHtml(purokData[key].name)}</option>`).join('');
+    purokMasterFilter.value = purokData[current] ? current : 'all';
+  }
 
   let currentPurokKey = 'all';
   let masterlistRows = [];
@@ -774,13 +788,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="person-name clickable" data-code="${escapeHtml(rec.code || '')}" title="View remaining vaccines/injections">${escapeHtml(rec.name)}</td>
+        <td class="person-name clickable masterlist-name-col" data-code="${escapeHtml(rec.code || '')}" title="View remaining vaccines/injections">${escapeHtml(rec.name)}</td>
         ${isAll ? `<td class="masterlist-purok-col">${escapeHtml(purokName)}</td>` : ''}
-        <td>${typeTag}</td>
-        <td>${escapeHtml(rec.address || '')}</td>
-        <td>${statusPill}</td>
-        <td style="font-size: 12px; color: #64748b;">${escapeHtml(nextDate)}</td>
-        <td>
+        <td class="masterlist-type-col">${typeTag}</td>
+        <td class="masterlist-address-col">${escapeHtml(rec.address || '')}</td>
+        <td class="masterlist-status-col">${statusPill}</td>
+        <td class="masterlist-next-col" style="font-size: 12px; color: #64748b;">${escapeHtml(nextDate)}</td>
+        <td class="masterlist-actions-col">
           <div class="actions-cell">
             <button type="button" class="btn-tbl-action person-view-action" data-code="${escapeHtml(rec.code || '')}"><i class="fa-solid fa-eye"></i> View</button>
           </div>
@@ -937,7 +951,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const refId = slipRefId(rec);
     const qrToken = slipVal(rec.qr_token || rec.qrToken);
-    const payload = qrToken !== '&mdash;' && qrToken
+    const payload = qrToken !== '—' && qrToken
       ? `EBH-REF:${qrToken}`
       : `EBH-REF:${refId}`;
     const qrHost = document.getElementById('slipQrCode');
@@ -1134,28 +1148,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Purok filter tabs
-  purokTabs.forEach(tab => {
-    tab.addEventListener('click', function() {
-      purokTabs.forEach(t => t.classList.remove('active'));
-      this.classList.add('active');
-      if (purokMasterFilter) purokMasterFilter.value = this.getAttribute('data-purok');
-      masterlistPageIndex = 0;
-      renderPurok(this.getAttribute('data-purok'));
-    });
-  });
-
-  // All-Puroks dropdown filter (synced with the tabs)
+  // Purok dropdown filter
   if (purokMasterFilter) {
     purokMasterFilter.addEventListener('change', function() {
-      const value = this.value;
-      if (value === 'all') {
-        purokTabs.forEach(t => t.classList.remove('active'));
-      } else {
-        purokTabs.forEach(t => t.classList.toggle('active', t.getAttribute('data-purok') === value));
-      }
       masterlistPageIndex = 0;
-      renderPurok(value);
+      renderPurok(this.value);
     });
   }
 
@@ -1252,25 +1249,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   function filterRecordsByRange(records, range) {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const threeMonthsAgo = new Date(today);
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
 
     return records.filter(rec => {
-      const nextDate = rec.nextVisitDate ? new Date(rec.nextVisitDate) : null;
-      const lastDate = rec.lastVisitDate ? new Date(rec.lastVisitDate) : null;
-      const refDate = nextDate || lastDate;
-      if (!refDate) return true;
+      if (range === 'all') return true;
+      const dates = [rec.nextVisitDate, rec.lastVisitDate]
+        .filter(Boolean)
+        .map(value => new Date(value))
+        .filter(date => !Number.isNaN(date.getTime()));
+      if (!dates.length) return false;
 
       switch (range) {
         case 'month':
-          return refDate.getMonth() === today.getMonth() && refDate.getFullYear() === today.getFullYear()
-            || (lastDate && lastDate.getMonth() === today.getMonth() && lastDate.getFullYear() === today.getFullYear());
-        case 'quarter': {
-          const threeMonthsAgo = new Date(today);
-          threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-          return refDate >= threeMonthsAgo || (lastDate && lastDate >= threeMonthsAgo);
-        }
+          return dates.some(date => date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear());
+        case 'quarter':
+          return dates.some(date => date >= threeMonthsAgo);
         case 'year':
-          return refDate.getFullYear() === today.getFullYear()
-            || (lastDate && lastDate.getFullYear() === today.getFullYear());
+          return dates.some(date => date.getFullYear() === today.getFullYear());
         case 'all':
         default:
           return true;
@@ -1295,6 +1291,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('analyticsCompleted').textContent = completed;
 
     return { allRecords, filtered, total, overdue, dueMonth, completed };
+  }
+
+  // Open the local coverage modal for one Purok's children.
+  function openLocalPurokVaccination(purokName) {
+    const children = getAllPurokRecords().filter(r => r.type === 'Child' && r.purok === purokName);
+    const fully = children.filter(c => Array.isArray(c.vaccines) && VACCINES.every(v => c.vaccines.includes(v)));
+    const incomplete = children.filter(c => !(Array.isArray(c.vaccines) && VACCINES.every(v => c.vaccines.includes(v))));
+    openCoverageList(
+      `${purokName} — Vaccination Coverage`,
+      fully,
+      incomplete,
+      `Fully vaccinated (${fully.length})`,
+      `Needs follow-up (${incomplete.length})`,
+      'vaccine',
+    );
   }
 
   // Render bar chart: Records per Purok
@@ -1357,6 +1368,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         scales: {
           x: { stacked: true, grid: { display: false } },
           y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+        },
+        onClick: (event, elements) => {
+          if (!elements.length) return;
+          const label = labels[elements[0].index];
+          if (label) openLocalPurokVaccination(label);
+        },
+        onHover: (event, elements) => {
+          if (event.native && event.native.target) {
+            event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+          }
         }
       }
     });
@@ -1581,16 +1602,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? Math.round((mothers.filter(m => !!m.iron).length / mothers.length) * 100)
         : 0;
       const bpCount = mothers.filter(m => isHighBP(m.bp)).length;
+      const fully = children.filter(c => Array.isArray(c.vaccines) && VACCINES.every(v => c.vaccines.includes(v)));
+      const fullyPct = children.length ? Math.round((fully.length / children.length) * 100) : 0;
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>${escapeHtml(purokData[key].name)}</strong></td>
         <td>${escapeHtml(children.length)}</td>
         <td>${escapeHtml(mothers.length)}</td>
+        <td class="${rangeRateClass(fullyPct)}">${escapeHtml(fullyPct)}%</td>
         <td class="${rangeRateClass(tt5Pct)}">${escapeHtml(tt5Pct)}%</td>
         <td class="${rangeRateClass(ironPct)}">${escapeHtml(ironPct)}%</td>
         <td><span class="status-pill status-${bpCount > 0 ? 'red' : 'green'}">${escapeHtml(bpCount)}</span></td>
       `;
+      tr.style.cursor = 'pointer';
+      tr.tabIndex = 0;
+      tr.title = `View vaccinated children in ${purokData[key].name}`;
+      const openPurok = () => openLocalPurokVaccination(purokData[key].name);
+      tr.addEventListener('click', openPurok);
+      tr.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openPurok();
+        }
+      });
       tbody.appendChild(tr);
     });
   }
@@ -2423,6 +2458,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+
+  // ===== REPORTS TABS: Report & Exports | Analytics =====
+  function initReportsTabs() {
+    const section = document.getElementById('data-analytics-section');
+    if (!section || section.dataset.reportsTabsInit) return;
+    section.dataset.reportsTabsInit = '1';
+    section.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-reports-tab]');
+      if (!btn) return;
+      const key = btn.getAttribute('data-reports-tab');
+      section.querySelectorAll('[data-reports-tab]').forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+      section.querySelectorAll('[data-reports-panel]').forEach((p) => { p.hidden = p.getAttribute('data-reports-panel') !== key; });
+      // Re-render analytics charts now that their panel is visible (hidden canvases size to 0).
+      if (key === 'analytics') renderAnalytics();
+      else document.dispatchEvent(new CustomEvent('reports:refresh'));
+    });
+  }
+  initReportsTabs();
+
   // ============================================================
   // INITIALIZE
   // ============================================================
@@ -2436,7 +2490,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   refreshLoginHistory();
   refreshAuditTrail();
   // Default the masterlist to the combined All-Puroks view
-  purokTabs.forEach(t => t.classList.remove('active'));
+  populatePurokMasterFilter();
   if (purokMasterFilter) purokMasterFilter.value = 'all';
   renderPurok('all');
   renderBiteSection('all');

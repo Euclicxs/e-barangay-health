@@ -167,7 +167,7 @@ final class UserRepository extends BaseRepository
             $this->nullableDate($this->val($data, ['dob'])),
             $role === 'receiving' ? $receivingFacility : null,
             $status,
-            1,
+            0,
         ]);
         $id = (int) $this->pdo->lastInsertId();
         $puroks = $data['assignedPuroks'] ?? $data['assigned_puroks'] ?? [];
@@ -207,7 +207,7 @@ final class UserRepository extends BaseRepository
             'receiving_facility' => ['receivingFacility', 'receiving_facility'],
         ];
         foreach ($map as $column => $keys) {
-            if (array_key_exists($keys[0], $data) || array_key_exists($keys[1], $data)) {
+            if (array_key_exists($keys[0], $data) || (isset($keys[1]) && array_key_exists($keys[1], $data))) {
                 $fields[] = "$column = ?";
                 $params[] = $this->val($data, $keys);
             }
@@ -261,7 +261,7 @@ final class UserRepository extends BaseRepository
         if (mb_strlen($plain) < 8) {
             Response::validation(['password' => 'Password must be at least 8 characters.']);
         }
-        $this->pdo->prepare('UPDATE users SET password_hash = ?, must_change_password = 1, password_changed_at = NULL WHERE id = ?')
+        $this->pdo->prepare('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = NOW() WHERE id = ?')
             ->execute([password_hash($plain, PASSWORD_ARGON2ID), $id]);
         $this->pdo->prepare('UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = ? AND revoked_at IS NULL')->execute([$id]);
         Audit::log((int) $user['id'], 'reset_password', 'users', $id, null, null);

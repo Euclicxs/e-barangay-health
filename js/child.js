@@ -1,28 +1,20 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const escapeHtml = window.escapeHtml;
-  // Wait for the API-backed dataset before rendering anything.
+  // Wait for the API-backed dataset (non-fatal on network errors; auth is checked below).
   if (window.AppData && typeof window.AppData.ready === 'function') {
-    try {
-      await window.AppData.ready;
-    } catch (err) {
-      console.error('Unable to load data from the server:', err);
-      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
-      return;
-    }
+    try { await window.AppData.ready; } catch (err) { console.error('Unable to load data from the server:', err); }
   }
 
-  // Validate the server session before loading BHW-only child records.
+  // Validate the server session. Redirect ONLY on confirmed 401/unauthorized.
   try {
     const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
-    if (!me || !me.user || me.user.role !== 'bhw') {
-      window.location.href = '/e-barangay-health/html/index.html';
-      return;
-    }
-    if (window.AppData && typeof window.AppData.refresh === 'function') {
-      await window.AppData.refresh();
-    }
+    if (!me || !me.user) { window.location.href = 'index.html'; return; }
+    if (me.user.role !== 'bhw') { window.location.href = me.user.role === 'admin' ? 'admin.html' : 'index.html'; return; }
+    if (window.AppData && typeof window.AppData.refresh === 'function') { try { await window.AppData.refresh(); } catch (e) { if (e && e.status === 401) { window.location.href='index.html'; return; } console.error(e); } }
   } catch (err) {
-    window.location.href = '/e-barangay-health/html/index.html';
+    if (err && err.status === 401) { window.location.href = 'index.html'; return; }
+    console.error('Unable to verify session:', err);
+    window.alert((window.ApiClient && window.ApiClient.errorMessage) ? window.ApiClient.errorMessage(err) : 'Unable to verify session. Please check the server connection.');
     return;
   }
 
@@ -46,7 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
 
   // Logout functionality
-  const logoutBtn = document.querySelector('.btn-logout');
+  const logoutBtn = document.getElementById('logoutButton') || document.querySelector('.btn-logout');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {

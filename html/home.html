@@ -12,7 +12,7 @@
 
   <div class="app-container">
     <!-- SIDEBAR CONTAINER -->
-    <aside class="sidebar">
+        <aside class="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-logo">
           <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
@@ -22,45 +22,23 @@
           <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
         </div>
       </div>
+
       <div class="menu-section">
         <span class="menu-title">MAIN MENU</span>
         <ul class="menu-list">
-          <li>
-            <a href="home.html">
-              <i class="fa-solid fa-house"></i>
-              <span>Home</span>
-            </a>
-          </li>
-          <li>
-            <a href="children.html">
-              <i class="fa-solid fa-child"></i>
-              <span>Children</span>
-            </a>
-          </li>
-          <li>
-            <a href="mothers.html">
-              <i class="fa-solid fa-person-pregnant"></i>
-              <span>Mothers</span>
-            </a>
-          </li>
-          <li>
-            <a href="bites.html">
-              <i class="fa-solid fa-paw"></i>
-              <span>Bites &amp; Referrals</span>
-            </a>
-          </li>
+          <li><a href="home.html"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li><a href="children.html"><i class="fa-solid fa-child"></i><span>Children</span></a></li>
+          <li><a href="mothers.html"><i class="fa-solid fa-person-pregnant"></i><span>Mothers</span></a></li>
+          <li><a href="bites.html"><i class="fa-solid fa-paw"></i><span>Bites &amp; Referrals</span></a></li>
+          <li><a href="community-services.html"><i class="fa-solid fa-hand-holding-medical"></i><span>Community Services</span></a></li>
+          <li><a href="vaccine-inventory.html"><i class="fa-solid fa-syringe"></i><span>Vaccine Inventory</span></a></li>
         </ul>
       </div>
 
       <div class="menu-section">
         <span class="menu-title">MANAGEMENT</span>
         <ul class="menu-list">
-          <li>
-            <a href="reports.html">
-              <i class="fa-solid fa-chart-line"></i>
-              <span>Reports</span>
-            </a>
-          </li>
+          <li><a href="reports.html"><i class="fa-solid fa-chart-line"></i><span>Reports</span></a></li>
         </ul>
       </div>
 
@@ -69,10 +47,11 @@
           <div class="avatar" id="userAvatar"></div>
           <div class="user-info">
             <h4 id="userNameDisplay"></h4>
-            <p id="userAssignedPuroks" class="user-puroks"></p>
+            <p id="userRoleDisplay" class="user-puroks"></p>
+            <p id="userAssignedPuroks" class="user-puroks" style="display:none"></p>
           </div>
         </div>
-        <button class="btn-logout"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+        <button class="btn-logout" id="logoutButton" type="button"><i class="fa-solid fa-arrow-left"></i> Logout</button>
       </div>
     </aside>
 
@@ -178,6 +157,18 @@
           <p>Anti-rabies &amp; referral log</p>
           <span class="nt-count" id="tileBitesCount">0</span>
         </a>
+        <a class="nav-tile" href="community-services.html">
+          <div class="nt-icon"><i class="fa-solid fa-hand-holding-medical"></i></div>
+          <h3>Community Services</h3>
+          <p>Tuli, dental, blood letting &amp; medicine</p>
+          <span class="nt-count" aria-hidden="true"></span>
+        </a>
+        <a class="nav-tile" href="vaccine-inventory.html">
+          <div class="nt-icon"><i class="fa-solid fa-syringe"></i></div>
+          <h3>Vaccine Inventory</h3>
+          <p>Vaccine stock &amp; immunization monitoring</p>
+          <span class="nt-count" aria-hidden="true"></span>
+        </a>
         <a class="nav-tile" href="reports.html">
           <div class="nt-icon"><i class="fa-solid fa-chart-line"></i></div>
           <h3>Reports</h3>
@@ -206,12 +197,11 @@
       </div>
     </div>
   </div>
-
-  <script src="../js/navigation.js?v=20260918b"></script>
   <script src="../js/purok-data.js?v=20260918b"></script>
   <script src="../js/html-utils.js?v=20261126a"></script>
-  <script src="../js/api-client.js?v=20261203a"></script>
-  <script src="../js/data-store.js?v=20261203a"></script>
-  <script src="../js/dashboard.js?v=20261125h"></script>
+  <script src="../js/api-client.js?v=20261207a" data-api="laravel"></script>
+  <script src="../js/navigation.js?v=20261207c"></script>
+  <script src="../js/data-store.js?v=20261206b"></script>
+  <script src="../js/dashboard.js?v=20261206b"></script>
 </body>
 </html>

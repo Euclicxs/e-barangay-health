@@ -17,28 +17,29 @@
   });
 
   // Wait for the API-backed dataset before rendering anything.
-  if (window.AppData && typeof window.AppData.ready === 'function') {
-    try {
-      await window.AppData.ready;
-    } catch (err) {
-      console.error('Unable to load data from the server:', err);
-      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
-      return;
-    }
+  if (window.AppData && window.AppData.ready && typeof window.AppData.ready.then === 'function') {
+    try { await window.AppData.ready; } catch (err) { console.error('Unable to load data from the server:', err); }
   }
 
+  let me;
   try {
-    const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
-    if (!me || !me.user || me.user.role !== 'bhw') {
-      window.location.href = '/e-barangay-health/html/index.html';
-      return;
-    }
-    if (window.AppData && typeof window.AppData.refresh === 'function') {
-      await window.AppData.refresh();
-    }
+    me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
   } catch (err) {
-    window.location.href = '/e-barangay-health/html/index.html';
+    if (err && err.status === 401) { window.location.replace('index.html'); return; }
+    console.error('Unable to verify the BHW session:', err);
+    window.alert((window.ApiClient && window.ApiClient.errorMessage) ? window.ApiClient.errorMessage(err) : 'Unable to verify the BHW session. Please check the server connection.');
     return;
+  }
+  if (!me || !me.user) { window.location.replace('index.html'); return; }
+  if (me.user.role !== 'bhw') { window.location.replace(me.user.role === 'admin' ? 'admin.html' : 'index.html'); return; }
+
+  if (window.AppData && typeof window.AppData.refresh === 'function') {
+    try {
+      await window.AppData.refresh();
+    } catch (err) {
+      if (err && err.status === 401) { window.location.replace('index.html'); return; }
+      console.error('Unable to refresh the BHW dashboard data:', err);
+    }
   }
 
   // ============================================================
@@ -176,7 +177,7 @@
     }
   }
 
-  const logoutBtn = document.querySelector('.btn-logout');
+  const logoutBtn = document.getElementById('logoutButton') || document.querySelector('.btn-logout');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {

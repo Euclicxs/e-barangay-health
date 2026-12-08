@@ -1,7 +1,7 @@
 /**
  * LOGIN
  * Authenticates BHWs against both APIs and admins against Laravel. Each
- * server owns its session; forced password changes happen before redirect.
+ * server owns its session.
  */
 document.addEventListener('DOMContentLoaded', () => {
   const adminModal = document.getElementById('adminModal');
@@ -29,32 +29,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function promptNewPassword(currentPassword, client) {
-    const clientApi = api(client);
-    const next = window.prompt(
-      'This account must set a new password before continuing.\n\nEnter a new password (at least 8 characters):'
-    );
-    if (next === null) return false;
-    if (next.length < 8) {
-      window.alert('The new password must be at least 8 characters.');
-      return false;
-    }
-    const confirm = window.prompt('Confirm the new password:');
-    if (confirm !== next) {
-      window.alert('The passwords do not match. Please try again.');
-      return false;
-    }
-    // /auth/me is reachable while the forced-change flag is set and returns
-    // the CSRF token required for the password update.
-    const me = await clientApi.get('/auth/me');
-    clientApi.setCsrfToken(me && me.csrf);
-    await clientApi.post('/auth/change-password', {
-      current_password: currentPassword,
-      new_password: next,
-    });
-    return true;
-  }
-
   async function logout(client) {
     const clientApi = api(client);
     try {
@@ -73,18 +47,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (failed) throw failed.reason;
   }
 
-  async function login(username, password, client, deferPasswordChange) {
+  async function login(username, password, client) {
     const clientApi = api(client);
     const user = await clientApi.post('/auth/login', { username, password });
     if (!user) {
       throw new Error('The server did not return a user.');
-    }
-    if (user.mustChangePassword && !deferPasswordChange) {
-      const changed = await promptNewPassword(password, clientApi);
-      if (!changed) {
-        await logout(clientApi);
-        return null;
-      }
     }
     return user;
   }
@@ -101,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (serverUser.role !== user.role) {
       throw new Error('The authenticated role changed unexpectedly.');
     }
+    try { sessionStorage.setItem('ebh.role', serverUser.role); } catch (e) {}
     const target = serverUser.role === 'admin'
       ? '/e-barangay-health/html/admin.html'
       : '/e-barangay-health/html/home.html?v=20261125c';
@@ -144,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       setBusy(loginForm, true);
       try {
-        const user = await login(username, password, legacyApi, true);
+        const user = await login(username, password, legacyApi);
         if (!user) {
           loginForm.reset();
           return;
@@ -177,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let laravelUser;
         try {
-          laravelUser = await login(username, password, laravelApi, true);
+          laravelUser = await login(username, password, laravelApi);
         } catch (err) {
           await logout(legacyApi);
           throw err;
@@ -188,20 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error('The legacy and Laravel accounts do not match. Please contact an administrator.');
         }
 
-        if (user.mustChangePassword || laravelUser.mustChangePassword) {
-          try {
-            const changed = await promptNewPassword(password, legacyApi);
-            if (!changed) {
-              await logoutAll([legacyApi, laravelApi]);
-              loginForm.reset();
-              return;
-            }
-          } catch (err) {
-            await logoutAll([legacyApi, laravelApi]);
-            throw err;
-          }
-        }
-        await redirectFor(user, legacyApi);
+        // Dashboard pages use the Laravel API session; verify that session before redirecting.
+        await redirectFor(laravelUser, laravelApi);
       } catch (err) {
         window.alert(errorText(err, legacyApi));
         loginForm.reset();

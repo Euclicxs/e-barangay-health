@@ -419,7 +419,9 @@ test('Preservation 2.4: Admin Dashboard hosts Purok Masterlists as an in-page se
       expect(document.getElementById('stat-population')).not.toBeNull();
       expect(document.getElementById('stat-due')).not.toBeNull();
       expect(document.getElementById('stat-bhws')).not.toBeNull();
-      expect(document.querySelector('.purok-tabs')).not.toBeNull();
+      expect(document.getElementById('purokMasterFilter')).not.toBeNull();
+      expect(document.querySelector('.purok-tabs')).toBeNull();
+      expect(document.querySelector('.purok-tabs-row')).toBeNull();
       expect(document.getElementById('table-title')).not.toBeNull();
       expect(document.getElementById('entries-count')).not.toBeNull();
       expect(document.getElementById('purok-table-body')).not.toBeNull();

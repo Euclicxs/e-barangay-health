@@ -8,6 +8,8 @@ use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use App\Support\HealthRecordSupport;
 use App\Support\PurokAccess;
+use App\Support\VaccineInventoryException;
+use App\Support\VaccineInventoryService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +23,7 @@ class ChildController extends Controller
         private readonly AuditLogger $auditLogger,
         private readonly HealthRecordSupport $records,
         private readonly PurokAccess $purokAccess,
+        private readonly VaccineInventoryService $vaccineInventory,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -102,7 +105,7 @@ class ChildController extends Controller
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
-                $this->syncVaccines($childId, $request->input('vaccines', []), $user);
+                $this->syncVaccines($childId, $request->input('vaccines', []), $user, $request);
                 $this->auditLogger->write(
                     $user,
                     'create',
@@ -117,6 +120,8 @@ class ChildController extends Controller
             });
         } catch (UniqueConstraintViolationException) {
             return ApiResponse::error('DUPLICATE', 'A patient with this code or immunization already exists.', 409);
+        } catch (VaccineInventoryException $exception) {
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->httpStatus);
         }
         if ($childId instanceof JsonResponse) {
             return $childId;
@@ -207,12 +212,14 @@ class ChildController extends Controller
                     DB::table('children')->where('id', $id)->update($changes);
                 }
                 if ($request->exists('vaccines')) {
-                    $this->syncVaccines($id, $request->input('vaccines'), $user);
+                    $this->syncVaccines($id, $request->input('vaccines'), $user, $request);
                 }
                 $this->auditLogger->write($user, 'update', 'children', $id, (array) $child, $request->all(), $request);
             });
         } catch (UniqueConstraintViolationException) {
             return ApiResponse::error('DUPLICATE', 'This immunization already exists for the child.', 409);
+        } catch (VaccineInventoryException $exception) {
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->httpStatus);
         }
 
         return ApiResponse::success($this->findPresented($id));
@@ -277,7 +284,7 @@ class ChildController extends Controller
         $user = auth()->guard('web')->user();
         try {
             DB::transaction(function () use ($request, $id, $user): void {
-                $this->syncVaccines($id, [$request->all()], $user);
+                $this->syncVaccines($id, [$request->all()], $user, $request);
                 $this->auditLogger->write(
                     $user,
                     'create',
@@ -290,6 +297,8 @@ class ChildController extends Controller
             });
         } catch (UniqueConstraintViolationException) {
             return ApiResponse::error('DUPLICATE', 'This immunization already exists for the child.', 409);
+        } catch (VaccineInventoryException $exception) {
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->httpStatus);
         }
 
         return ApiResponse::success($this->findPresented($id))->setStatusCode(201);
@@ -321,15 +330,75 @@ class ChildController extends Controller
         if ($validator->fails()) {
             return ApiResponse::validation($validator->errors()->messages());
         }
-
         $data = $validator->validated();
-        if ($data !== []) {
-            $data['updated_at'] = now();
-            DB::table('immunization_records')->where('id', $id)->update($data);
-        }
         /** @var User $user */
         $user = auth()->guard('web')->user();
-        $this->auditLogger->write($user, 'update', 'immunization_records', $id, (array) $record, $data, $request);
+
+        $hasMovement = $this->vaccineInventory->hasActiveDoseMovement($id);
+        $wasAdministered = $record->status === 'administered' || $record->administered_date !== null;
+        $willBeAdministered = ($data['status'] ?? null) === 'administered'
+            || (array_key_exists('administered_date', $data) && $data['administered_date'] !== null);
+        $reversingAdministration = in_array($data['status'] ?? null, ['scheduled', 'missed'], true)
+            || (array_key_exists('administered_date', $data) && $data['administered_date'] === null);
+
+        if ($willBeAdministered && ! $wasAdministered) {
+            return ApiResponse::error(
+                'USE_VACCINE_INVENTORY',
+                'Record new vaccine administrations through the inventory-backed administration endpoint.',
+                422,
+            );
+        }
+        if ($reversingAdministration && $wasAdministered && $this->hasLaterAdministeredDose($record)) {
+            return ApiResponse::error('LATER_DOSE_EXISTS', 'A later dose is already administered. Correct later doses first.', 409);
+        }
+        if ($willBeAdministered && $hasMovement
+            && (($data['vaccine'] ?? $record->vaccine) !== $record->vaccine
+                || (int) ($data['dose'] ?? $record->dose) !== (int) $record->dose
+                || ($data['administered_date'] ?? $record->administered_date) !== $record->administered_date)) {
+            return ApiResponse::error('IMMUNIZATION_MOVEMENT_LOCKED', 'Reverse this recorded administration before changing its vaccine, dose, or date.', 409);
+        }
+        if ($willBeAdministered && $wasAdministered && ! $hasMovement
+            && (($data['administered_date'] ?? $record->administered_date) !== $record->administered_date
+                || ($data['vaccine'] ?? $record->vaccine) !== $record->vaccine
+                || (int) ($data['dose'] ?? $record->dose) !== (int) $record->dose)) {
+            return ApiResponse::error('LEGACY_ADMINISTRATION_UNTRACKED', 'This older administration has no stock movement. Do not record it again as a new dose.', 409);
+        }
+        if (array_key_exists('administered_date', $data) && $data['administered_date'] !== null
+            && $data['administered_date'] > now()->toDateString()) {
+            return ApiResponse::validation(['administered_date' => ['Administration date cannot be in the future.']]);
+        }
+        if ($willBeAdministered && $reversingAdministration) {
+            return ApiResponse::validation(['status' => ['Choose either an administered status or a reversal status.']]);
+        }
+        if ($willBeAdministered) {
+            $data['status'] = 'administered';
+            $data['administered_date'] ??= $record->administered_date;
+        } elseif ($reversingAdministration) {
+            $data['status'] ??= 'scheduled';
+            $data['administered_date'] = null;
+        }
+
+        try {
+            DB::transaction(function () use ($data, $id, $user, $request, $record, $hasMovement, $reversingAdministration): void {
+                if ($reversingAdministration && $hasMovement) {
+                    $this->vaccineInventory->reverseDose(
+                        $id,
+                        'Immunization record changed to '.$data['status'].'.',
+                        $user,
+                        $request,
+                    );
+                }
+                if ($data !== []) {
+                    $data['updated_at'] = now();
+                    DB::table('immunization_records')->where('id', $id)->update($data);
+                }
+                $this->auditLogger->write($user, 'update', 'immunization_records', $id, (array) $record, $data, $request);
+            });
+        } catch (VaccineInventoryException $exception) {
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->httpStatus);
+        } catch (UniqueConstraintViolationException) {
+            return ApiResponse::error('DUPLICATE', 'This immunization already exists for the child.', 409);
+        }
 
         return ApiResponse::success(['updated' => true]);
     }
@@ -349,9 +418,40 @@ class ChildController extends Controller
             return $access;
         }
 
-        DB::table('immunization_records')->where('id', $id)->delete();
         /** @var User $user */
         $user = auth()->guard('web')->user();
+        if ($this->hasLaterAdministeredDose($record)) {
+            return ApiResponse::error('LATER_DOSE_EXISTS', 'A later dose is already administered. Correct later doses first.', 409);
+        }
+        $movementExists = $this->vaccineInventory->hasLinkedDoseMovement($id);
+        if ($movementExists) {
+            try {
+                DB::transaction(function () use ($id, $record, $user, $request): void {
+                    $this->vaccineInventory->reverseDose(
+                        $id,
+                        'Immunization record deleted by authorized user.',
+                        $user,
+                        $request,
+                    );
+                    DB::table('immunization_records')->where('id', $id)->update([
+                        'status' => 'missed',
+                        'administered_date' => null,
+                        'updated_at' => now(),
+                    ]);
+                    $this->auditLogger->write($user, 'reverse', 'immunization_records', $id, (array) $record, [
+                        'status' => 'missed',
+                        'administered_date' => null,
+                        'stock_reversed' => true,
+                    ], $request);
+                });
+            } catch (VaccineInventoryException $exception) {
+                return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->httpStatus);
+            }
+
+            return ApiResponse::success(['deleted' => false, 'reversed' => true]);
+        }
+
+        DB::table('immunization_records')->where('id', $id)->delete();
         $this->auditLogger->write($user, 'delete', 'immunization_records', $id, (array) $record, null, $request);
 
         return ApiResponse::success(['deleted' => true]);
@@ -438,6 +538,17 @@ class ChildController extends Controller
         return null;
     }
 
+    private function hasLaterAdministeredDose(object $record): bool
+    {
+        return DB::table('immunization_records')
+            ->where('child_id', $record->child_id)
+            ->whereRaw('UPPER(vaccine) = ?', [strtoupper((string) $record->vaccine)])
+            ->where('dose', '>', (int) $record->dose)
+            ->where('status', 'administered')
+            ->whereNotNull('administered_date')
+            ->exists();
+    }
+
     private function validateChild(array $data, bool $creating): ?JsonResponse
     {
         $rules = [
@@ -502,6 +613,27 @@ class ChildController extends Controller
                     return ApiResponse::validation(["vaccines.$index.$dateField" => ['Must be a valid date (YYYY-MM-DD).']]);
                 }
             }
+            $administeredDate = $vaccine['administered_date'] ?? $vaccine['date'] ?? null;
+            $status = $vaccine['status'] ?? ($administeredDate ? 'administered' : 'scheduled');
+            if (! in_array($status, ['scheduled', 'administered', 'missed'], true)) {
+                return ApiResponse::validation(["vaccines.$index.status" => ['Select a valid immunization status.']]);
+            }
+            if ($status === 'administered' && empty($administeredDate)) {
+                return ApiResponse::validation(["vaccines.$index.administered_date" => ['An administration date is required.']]);
+            }
+            if ($administeredDate && $status !== 'administered') {
+                return ApiResponse::validation(["vaccines.$index.status" => ['An administration date requires administered status.']]);
+            }
+            if ($status === 'administered') {
+                return ApiResponse::error(
+                    'USE_VACCINE_INVENTORY',
+                    'Record administered doses through the inventory-backed administration endpoint.',
+                    422,
+                );
+            }
+            if ($administeredDate && $administeredDate > now()->toDateString()) {
+                return ApiResponse::validation(["vaccines.$index.administered_date" => ['Administration date cannot be in the future.']]);
+            }
         }
 
         return null;
@@ -530,7 +662,7 @@ class ChildController extends Controller
         return $guardianId;
     }
 
-    private function syncVaccines(int $childId, array $vaccines, User $user): void
+    private function syncVaccines(int $childId, array $vaccines, User $user, Request $request): void
     {
         foreach ($vaccines as $vaccine) {
             $name = is_array($vaccine)
@@ -540,19 +672,68 @@ class ChildController extends Controller
             $scheduled = is_array($vaccine) ? ($vaccine['scheduled_date'] ?? null) : null;
             $administered = is_array($vaccine) ? ($vaccine['administered_date'] ?? $vaccine['date'] ?? null) : null;
             $identity = ['child_id' => $childId, 'vaccine' => $name, 'dose' => $dose];
-            $changes = [
-                'scheduled_date' => $scheduled ?: null,
-                'administered_date' => $administered ?: null,
-                'status' => $administered ? 'administered' : 'scheduled',
-                'updated_at' => now(),
-            ];
-            $exists = DB::table('immunization_records')->where($identity)->exists();
-            if ($exists) {
-                DB::table('immunization_records')->where($identity)->update($changes);
+            $record = DB::table('immunization_records')->where($identity)->lockForUpdate()->first();
+            if (! is_array($vaccine)) {
+                if ($record === null) {
+                    DB::table('immunization_records')->insert($identity + [
+                        'scheduled_date' => null,
+                        'administered_date' => null,
+                        'status' => 'scheduled',
+                        'created_by' => $user->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                continue;
+            }
+
+            $status = $vaccine['status'] ?? ($administered ? 'administered' : 'scheduled');
+            if ($status === 'administered') {
+                throw new VaccineInventoryException(
+                    'Record administered doses through the inventory-backed administration endpoint.',
+                    'USE_VACCINE_INVENTORY',
+                    422,
+                );
+            }
+
+            if ($record !== null) {
+                $hasMovement = $this->vaccineInventory->hasActiveDoseMovement((int) $record->id);
+                if (($record->status === 'administered' || $record->administered_date !== null)
+                    && ! array_key_exists('status', $vaccine)) {
+                    continue;
+                }
+                if ($hasMovement && in_array($status, ['scheduled', 'missed'], true)) {
+                    if ($this->hasLaterAdministeredDose($record)) {
+                        throw new VaccineInventoryException(
+                            'A later dose is already administered. Correct later doses first.',
+                            'LATER_DOSE_EXISTS',
+                            409,
+                        );
+                    }
+                    $this->vaccineInventory->reverseDose(
+                        (int) $record->id,
+                        'Immunization record status changed to '.$status.'.',
+                        $user,
+                        $request,
+                    );
+                }
+                DB::table('immunization_records')->where('id', $record->id)->update([
+                    'scheduled_date' => $scheduled ?: null,
+                    'administered_date' => null,
+                    'status' => $status,
+                    'notes' => $vaccine['notes'] ?? $record->notes,
+                    'updated_at' => now(),
+                ]);
             } else {
-                DB::table('immunization_records')->insert($identity + $changes + [
+                DB::table('immunization_records')->insert($identity + [
+                    'scheduled_date' => $scheduled ?: null,
+                    'administered_date' => null,
+                    'status' => $status,
+                    'notes' => $vaccine['notes'] ?? null,
                     'created_by' => $user->id,
                     'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
             }
         }

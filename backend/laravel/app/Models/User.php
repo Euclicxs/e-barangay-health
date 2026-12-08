@@ -23,6 +23,11 @@ class User extends Authenticatable
 {
     use SoftDeletes;
 
+    public function puroks()
+    {
+        return $this->belongsToMany(Purok::class, 'bhw_puroks', 'bhw_id', 'purok_id');
+    }
+
     protected function casts(): array
     {
         return [

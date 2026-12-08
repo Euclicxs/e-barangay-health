@@ -22,7 +22,7 @@ class AuthenticateApiSession
             ->where('session_id_hash', $sessionHash)
             ->first();
 
-        if (!$user instanceof User || $user->status !== 'active' || !$registry || $registry->revoked_at !== null) {
+        if (! $user instanceof User || $user->status !== 'active' || ! $registry || $registry->revoked_at !== null) {
             return $this->endSession($request, $sessionHash);
         }
 
@@ -43,23 +43,11 @@ class AuthenticateApiSession
             ->where('id', $registry->id)
             ->update(['last_activity_at' => $now]);
 
-        if (
-            $user->must_change_password
-            && !$request->routeIs('api.auth.me', 'api.auth.password.update', 'api.auth.logout')
-        ) {
-            return ApiResponse::error(
-                'FORBIDDEN',
-                'You must change your password before continuing.',
-                403,
-                ['reason' => 'PASSWORD_CHANGE_REQUIRED'],
-            );
-        }
-
-        if (!in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+        if (! in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             $provided = $request->header('X-CSRF-Token');
             $expected = $request->session()->get('csrf');
 
-            if (!is_string($provided) || !is_string($expected) || $provided === '' || !hash_equals($expected, $provided)) {
+            if (! is_string($provided) || ! is_string($expected) || $provided === '' || ! hash_equals($expected, $provided)) {
                 return ApiResponse::error('FORBIDDEN', 'Invalid or missing CSRF token.', 403);
             }
         }

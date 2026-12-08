@@ -85,7 +85,7 @@ final class ApiClient
         ], true);
     }
 
-    /** Completes the forced first-login password change when required. */
+    /** Updates legacy test credentials that still have a forced-change flag. */
     public function ensureReady(string $newPassword): void
     {
         [$status, $me] = $this->request('GET', '/auth/me');

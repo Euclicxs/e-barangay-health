@@ -720,8 +720,9 @@ final class AnalyticsRepository extends BaseRepository
             $referralDateParams = [$ctx['start'], $ctx['end']];
         }
         $referral = $this->pdo->prepare(
-            "SELECT referral_status status, COUNT(*) count FROM referrals
-             WHERE deleted_at IS NULL AND purok_id IN ($in)$referralDateFilter GROUP BY referral_status"
+            "SELECT COALESCE(NULLIF(TRIM(referral_status), ''), 'Unspecified') status, COUNT(*) count FROM referrals
+             WHERE deleted_at IS NULL AND purok_id IN ($in)$referralDateFilter
+             GROUP BY COALESCE(NULLIF(TRIM(referral_status), ''), 'Unspecified')"
         );
         $referral->execute(array_merge($params, $referralDateParams));
         $today = date('Y-m-d');

@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard - E-Barangay Health System</title>
-  <link rel="stylesheet" href="../css/ui.css?v=20260918e">
-  <link rel="stylesheet" href="../css/admin.css?v=20260918e">
+  <link rel="stylesheet" href="../css/ui.css?v=20261207f">
+  <link rel="stylesheet" href="../css/admin.css?v=20261207e">
+  <link rel="stylesheet" href="../css/community-services.css?v=20261207c">
+  <link rel="stylesheet" href="../css/vaccine-inventory.css?v=20261207c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="../css/theme-home.css?v=20260918e">
@@ -14,7 +16,7 @@
 
   <div class="app-container">
     <!-- SIDEBAR CONTAINER -->
-    <aside class="sidebar">
+        <aside class="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-logo">
           <img src="../assets/logo.png" alt="e-Barangay Logo" class="sidebar-png-logo">
@@ -24,64 +26,37 @@
           <p>Brgy. Poblacion<br>Matanao, Davao del Sur</p>
         </div>
       </div>
-      
+
       <div class="menu-section">
         <span class="menu-title">ADMIN MENU</span>
         <ul class="menu-list">
-          <li class="active">
-            <a href="admin.html">
-              <i class="fa-solid fa-user-shield"></i>
-              <span>User Management</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-section="login-history">
-              <i class="fa-solid fa-clock-rotate-left"></i>
-              <span>Login History</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-section="audit-trail">
-              <i class="fa-solid fa-shield-halved"></i>
-              <span>Audit Trail</span>
-            </a>
-          </li>
+          <li class="active"><a href="admin.html"><i class="fa-solid fa-user-shield"></i><span>User Management</span></a></li>
+          <li><a href="#" class="nav-link" data-section="login-history"><i class="fa-solid fa-clock-rotate-left"></i><span>Login History</span></a></li>
+          <li><a href="#" class="nav-link" data-section="audit-trail"><i class="fa-solid fa-shield-halved"></i><span>Audit Trail</span></a></li>
         </ul>
       </div>
 
       <div class="menu-section">
         <span class="menu-title">DATA MANAGEMENT</span>
         <ul class="menu-list">
-          <li>
-            <a href="#" class="nav-link" data-section="purok-masterlist">
-              <i class="fa-solid fa-clipboard-list"></i>
-              <span>Purok Masterlists</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-section="data-analytics">
-              <i class="fa-solid fa-chart-pie"></i>
-              <span>Data Analytics</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-section="animal-bite">
-              <i class="fa-solid fa-paw"></i>
-              <span>Animal Bite &amp; Referral</span>
-            </a>
-          </li>
+          <li><a href="#" class="nav-link" data-section="purok-masterlist"><i class="fa-solid fa-clipboard-list"></i><span>Purok Masterlists</span></a></li>
+          <li><a href="#" class="nav-link" data-section="data-analytics"><i class="fa-solid fa-chart-line"></i><span>Reports</span></a></li>
+          <li><a href="#" class="nav-link" data-section="animal-bite"><i class="fa-solid fa-paw"></i><span>Animal Bite &amp; Referral</span></a></li>
+          <li><a href="#" class="nav-link" data-section="community-services"><i class="fa-solid fa-hand-holding-medical"></i><span>Community Services</span></a></li>
+          <li><a href="#" class="nav-link" data-section="vaccine-inventory"><i class="fa-solid fa-syringe"></i><span>Vaccine Inventory</span></a></li>
         </ul>
       </div>
 
       <div class="sidebar-footer">
         <div class="user-profile">
-          <div class="avatar admin-avatar">A</div>
+          <div class="avatar admin-avatar" id="userAvatar">A</div>
           <div class="user-info">
-            <h4 id="adminUserName">System Administrator</h4>
-            <p id="adminUserRole">Admin Access</p>
+            <h4 id="userNameDisplay">System Administrator</h4>
+            <p id="userRoleDisplay">Admin Access</p>
+            <p id="userAssignedPuroks" class="user-puroks" style="display:none"></p>
           </div>
         </div>
-        <button class="btn-logout"><i class="fa-solid fa-arrow-left"></i> Logout</button>
+        <button class="btn-logout" id="logoutButton" type="button"><i class="fa-solid fa-arrow-left"></i> Logout</button>
       </div>
     </aside>
 
@@ -147,7 +122,7 @@
               </select>
             </div>
           </div>
-          
+
           <div class="table-container">
             <table class="users-table">
               <thead>
@@ -229,7 +204,7 @@
               </select>
             </div>
           </div>
-          
+
           <div class="table-container">
             <table class="history-table">
               <thead>
@@ -250,10 +225,6 @@
 
       <!-- PUROK MASTERLISTS SECTION -->
       <section id="purok-masterlist-section" class="content-section">
-        <div class="print-header">
-          <div>
-          </div>
-        </div>
         <div class="section-header">
           <h1><i class="fa-solid fa-clipboard-list"></i> Purok Masterlists</h1>
           <p>Community health roster — Brgy. Poblacion, Matanao</p>
@@ -262,40 +233,11 @@
           </button>
         </div>
 
-        <!-- PUROK FILTER TABS -->
-        <div class="purok-tabs-row">
-          <div class="purok-tabs">
-            <button class="purok-tab active" data-purok="panaghiusa">Panaghiusa</button>
-            <button class="purok-tab" data-purok="mauswagon">Mauswagon</button>
-            <button class="purok-tab" data-purok="countryhomes">Country Homes</button>
-            <button class="purok-tab" data-purok="sanisidro">San Isidro</button>
-            <button class="purok-tab" data-purok="santonino">Santo Nino</button>
-            <button class="purok-tab" data-purok="tahimik">Tahimik</button>
-            <button class="purok-tab" data-purok="bayanihan">Bayanihan</button>
-            <button class="purok-tab" data-purok="pagasa">Pag asa</button>
-            <button class="purok-tab" data-purok="pagibig">Pag ibig</button>
-            <button class="purok-tab" data-purok="acacia">Acacia</button>
-            <button class="purok-tab" data-purok="pobmatanao">Pob Matanao</button>
-            <button class="purok-tab" data-purok="malinawon">Malinawon</button>
-            <button class="purok-tab" data-purok="mahayahay">Mahayahay</button>
-            <button class="purok-tab" data-purok="santoninovillage">Santo Nino Village</button>
-          </div>
+        <!-- PUROK FILTER -->
+        <div class="masterlist-filter-row">
+          <label class="masterlist-filter-label" for="purokMasterFilter"><i class="fa-solid fa-filter"></i> Filter by Purok</label>
           <select id="purokMasterFilter" class="purok-master-filter" title="Filter masterlists">
             <option value="all">All Puroks</option>
-            <option value="panaghiusa">Panaghiusa</option>
-            <option value="mauswagon">Mauswagon</option>
-            <option value="countryhomes">Country Homes</option>
-            <option value="sanisidro">San Isidro</option>
-            <option value="santonino">Santo Nino</option>
-            <option value="tahimik">Tahimik</option>
-            <option value="bayanihan">Bayanihan</option>
-            <option value="pagasa">Pag asa</option>
-            <option value="pagibig">Pag ibig</option>
-            <option value="acacia">Acacia</option>
-            <option value="pobmatanao">Pob Matanao</option>
-            <option value="malinawon">Malinawon</option>
-            <option value="mahayahay">Mahayahay</option>
-            <option value="santoninovillage">Santo Nino Village</option>
           </select>
         </div>
 
@@ -351,13 +293,13 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Child / Mother Name</th>
+                  <th class="masterlist-name-col">Child / Mother Name</th>
                   <th id="masterlistPurokCol" class="masterlist-purok-col">Purok</th>
-                  <th>Type</th>
-                  <th>Purok Address</th>
-                  <th>Immunization Status</th>
-                  <th>Next Visit</th>
-                  <th>Actions</th>
+                  <th class="masterlist-type-col">Type</th>
+                  <th class="masterlist-address-col">Purok Address</th>
+                  <th class="masterlist-status-col">Immunization Status</th>
+                  <th class="masterlist-next-col">Next Visit</th>
+                  <th class="masterlist-actions-col">Actions</th>
                 </tr>
               </thead>
               <tbody id="purok-table-body">
@@ -381,9 +323,18 @@
       <!-- DATA ANALYTICS SECTION -->
       <section id="data-analytics-section" class="content-section no-print">
         <div class="section-header">
-          <h1><i class="fa-solid fa-chart-pie"></i> Data Analytics</h1>
+          <h1><i class="fa-solid fa-chart-line"></i> Reports</h1>
           <p>Descriptive & Prescriptive analytics for Brgy. Poblacion health records</p>
         </div>
+
+                        <div class="service-tabs reports-tabs" role="tablist" aria-label="Reports">
+          <button type="button" class="service-tab" role="tab" data-reports-tab="reports" aria-selected="true">Report &amp; Exports</button>
+          <button type="button" class="service-tab" role="tab" data-reports-tab="analytics" aria-selected="false">Analytics</button>
+        </div>
+
+        <div class="reports-panel" data-reports-panel="analytics" hidden>
+
+        <h2 class="reports-subhead">Data Analytics</h2>
 
         <!-- DATE FILTER CONTROLS -->
         <div class="analytics-date-filter">
@@ -505,6 +456,7 @@
                   <th>Purok</th>
                   <th>Children</th>
                   <th>Mothers</th>
+                  <th>Fully Vaccinated</th>
                   <th>TT5 Reach</th>
                   <th>Iron</th>
                   <th>Elevated BP</th>
@@ -565,6 +517,125 @@
               </tbody>
             </table>
           </div>
+        </div>
+
+
+              </div>
+
+        <div class="reports-panel" data-reports-panel="reports">
+        <h2 class="reports-subhead">Reports &amp; Exports</h2>
+
+      <!-- FILTER BAR -->
+      <section class="filter-bar-card">
+        <div class="filter-controls">
+          <span class="filter-label">Filter Period:</span>
+          <div class="date-input-wrapper">
+            <input type="text" id="filter-date-display" value="All time" readonly>
+            <i class="fa-regular fa-calendar"></i>
+          </div>
+          <div class="filter-quick-btns">
+            <button type="button" class="btn-quick-date" data-month-offset="-2"></button>
+            <button type="button" class="btn-quick-date" data-month-offset="-1"></button>
+            <button type="button" class="btn-quick-date" data-month-offset="0"></button>
+            <select id="analyticsPeriod" aria-label="Analytics period">
+              <option value="all">All time</option>
+              <option value="current_month">Current month</option>
+              <option value="previous_month">Previous month</option>
+              <option value="current_quarter">Current quarter</option>
+              <option value="current_year">Current year</option>
+              <option value="custom">Custom range</option>
+            </select>
+            <select id="analyticsPurok" aria-label="Analytics Purok">
+              <option value="">All Puroks</option>
+            </select>
+            <input type="date" id="analyticsStart" aria-label="Start date" hidden>
+            <input type="date" id="analyticsEnd" aria-label="End date" hidden>
+            <select id="databaseReportType" aria-label="Export report type">
+              <option value="patients">Patient Report</option>
+              <option value="maternal">Maternal Report</option>
+              <option value="immunization">Immunization Report</option>
+              <option value="blood-pressure">BP Monitoring Report</option>
+              <option value="animal-bites">Animal Bite Report</option>
+              <option value="referrals">Referral Report</option>
+              <option value="puroks">Purok Report</option>
+              <option value="follow-ups">Follow-up Report</option>
+              <option value="bhw-workload">BHW Workload Report</option>
+            </select>
+            <button type="button" id="exportDatabaseReport" class="btn-quick-date"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+        </div>
+        <div class="active-report-tag" id="active-period-tag">All time Health Report</div>
+      </section>
+
+      <section id="analyticsKpiRow" class="reports-three-col reports-kpi-grid" aria-label="Health analytics summary"></section>
+
+      <!-- PRIMARY CHARTS ROW -->
+      <section class="charts-two-col">
+        <!-- BAR CHART: Patients by Purok -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>Registered Patients by Purok</h3>
+              <p>Patient records in the selected date range — click a bar to list them</p>
+            </div>
+            <button class="btn-chart-export"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          </div>
+          <div class="chart-container">
+            <canvas id="reportsPurokBarChart"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span>Counts follow the selected date and Purok filters.</span>
+          </div>
+        </div>
+
+        <!-- DONUT CHART: Vaccine Distribution -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>Immunization Status Snapshot</h3>
+              <p>Current status of records in the selected date range — click a slice to list records</p>
+            </div>
+          </div>
+          <div class="donut-container">
+            <canvas id="vaccineDonutChart"></canvas>
+          </div>
+          <div class="donut-legend" id="immunizationLegend">
+            <span>Loading immunization status...</span>
+          </div>
+          <button class="btn-donut-export"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+      </section>
+
+      <!-- VACCINATION COVERAGE BY PUROK -->
+      <section class="charts-two-col charts-single-col">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>Vaccination Coverage by Purok</h3>
+              <p>Children with all seven routine vaccines divided by registered children — click a bar to see the children</p>
+            </div>
+          </div>
+          <div class="chart-container vaccination-coverage-chart">
+            <canvas id="vaccinationCoverageChart"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span>Fully vaccinated = BCG, OPV, IPV, PENTA, PCV, MCV1 and MCV2 all administered.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROGRAM & OPERATIONAL ANALYTICS -->
+      <section class="charts-two-col charts-equal-col" id="analyticsExtraCharts">
+        <div class="chart-card"><div class="chart-header"><div><h3>Prenatal Visits Over Time</h3><p>Number of visits by month</p></div></div><div class="chart-container"><canvas id="maternalTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Maternal Monitoring Status</h3><p>Current status of records in the selected date range</p></div></div><div class="chart-container"><canvas id="maternalStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring Records by Month</h3><p>Monitoring activity trend</p></div></div><div class="chart-container"><canvas id="bpTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BP Monitoring by Purok</h3><p>Reading count</p></div></div><div class="chart-container"><canvas id="bpPurokChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Animal Bite Cases Over Time</h3><p>Cases by month</p></div></div><div class="chart-container"><canvas id="biteTrendChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Referral Status Distribution</h3><p>Current status of referrals in the selected date range</p></div></div><div class="chart-container"><canvas id="referralStatusChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>BHW Workload</h3><p>Current snapshot: overdue follow-ups plus pending referrals</p></div></div><div class="chart-container"><canvas id="bhwWorkloadChart"></canvas></div></div>
+        <div class="chart-card"><div class="chart-header"><div><h3>Action-Oriented Recommendations</h3><p>Rule-based operational attention</p></div></div><div id="prescriptiveList" class="report-stats-list"></div></div>
+      </section>
+
         </div>
 
       </section>
@@ -671,6 +742,142 @@
         </div>
       </section>
 
+
+      <section id="community-services-section" class="content-section no-print">
+<section class="section-header service-page-header">
+        <div>
+          <p class="eyebrow">BARANGAY HEALTH PROGRAMS</p>
+          <h1><i class="fa-solid fa-hand-holding-medical"></i> Community Health Services</h1>
+          <p>Register existing patients and manage service visits, donors, and medicine distribution.</p>
+        </div>
+      </section>
+      <div id="serviceNotice" class="service-notice" role="status" aria-live="polite" hidden></div>
+      <nav id="serviceTabs" class="service-tabs" aria-label="Community health service categories"></nav>
+      <div id="communityServiceRoot"></div>
+      </section>
+
+      <section id="vaccine-inventory-section" class="content-section no-print">
+<section class="section-header service-page-header">
+        <div>
+          <p class="eyebrow">CHILD HEALTH &amp; COLD-CHAIN INVENTORY</p>
+          <h1><i class="fa-solid fa-syringe"></i> Vaccine Inventory &amp; Immunization</h1>
+          <p>Track children separately from doses and vials. Schedule rules are configurable for this system and are not preloaded from a government schedule.</p>
+        </div>
+        <div class="vaccine-report-tools">
+          <label for="reportMonth">Report month</label>
+          <input id="reportMonth" type="month">
+          <button class="service-secondary" id="downloadReport" type="button"><i class="fa-solid fa-download"></i> CSV report</button>
+        </div>
+      </section>
+
+      <div id="vaccineNotice" class="service-notice" role="status" aria-live="polite" hidden></div>
+      <div id="dataLimitNotice" class="vaccine-data-notice" role="note"></div>
+      <section id="lowStockSection" class="service-card vaccine-alert-card" aria-labelledby="lowStockHeading">
+        <h2 id="lowStockHeading"><i class="fa-solid fa-triangle-exclamation"></i> Low-stock alerts</h2>
+        <div id="lowStockAlerts" class="vaccine-alert-list"><p class="service-muted">Loading current inventory…</p></div>
+      </section>
+
+      <section id="vaccineKpis" class="vaccine-kpis" aria-label="Monthly vaccine overview"></section>
+      <section class="service-card">
+        <div class="table-heading">
+          <div><h2>Monthly vaccine monitoring</h2><p id="stockAsOf"></p></div>
+          <button class="service-secondary" id="refreshReport" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="service-table-wrap">
+          <table class="service-table vaccine-table">
+            <thead><tr>
+              <th>Vaccine</th><th>Eligible children</th><th>Scheduled children</th><th>Vaccinated children</th><th>Remaining children</th>
+              <th>Doses received</th><th>Doses administered</th><th>Doses wasted / expired</th><th>Usable doses</th><th>Additional doses</th><th>Vials to order</th>
+            </tr></thead>
+            <tbody id="vaccineReportRows"><tr><td class="service-empty" colspan="11">Loading monthly report…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="administrationCard" class="service-card">
+        <h2>Record an administered dose</h2>
+        <p>Administration is saved only with a matching, unexpired lot and available dose. The inventory movement and child record are committed together.</p>
+        <form id="administrationForm" class="service-form">
+          <div class="field"><label for="childSearch">Find child</label><input id="childSearch" type="search" autocomplete="off" placeholder="Search name or patient code" required></div>
+          <div class="field"><label for="childId">Child record</label><select id="childId" required><option value="">Search for a child first</option></select></div>
+          <div class="field"><label for="adminItemId">Vaccine</label><select id="adminItemId" required></select></div>
+          <div class="field"><label for="adminDose">Dose number</label><select id="adminDose" required></select></div>
+          <div class="field"><label for="adminLotId">Vaccine lot</label><select id="adminLotId" required></select></div>
+          <div class="field"><label for="adminScheduledDate">Scheduled date</label><input id="adminScheduledDate" type="date"></div>
+          <div class="field"><label for="administeredDate">Administration date</label><input id="administeredDate" type="date" required></div>
+          <div class="field" data-wide="true"><label for="adminNotes">Notes</label><input id="adminNotes" type="text" maxlength="255"></div>
+          <div class="form-actions"><button class="service-primary" type="submit">Save administered dose</button></div>
+        </form>
+      </section>
+
+      <section id="adminTools" class="vaccine-admin-grid" hidden>
+        <article class="service-card">
+          <h2>Vaccine product and stock policy</h2>
+          <p>Set the system vaccine code, standard doses per vial, wastage allowance, and stock buffers.</p>
+          <form id="itemForm" class="service-form">
+            <input id="itemId" type="hidden">
+            <div class="field"><label for="itemCode">Vaccine code</label><input id="itemCode" required maxlength="64" pattern="[A-Za-z0-9_-]+"></div>
+            <div class="field"><label for="itemName">Vaccine name</label><input id="itemName" required maxlength="191"></div>
+            <div class="field"><label for="dosesPerVial">Standard doses per vial</label><input id="dosesPerVial" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="lowStockThreshold">Low-stock alert (doses)</label><input id="lowStockThreshold" type="number" min="0" step="1" value="0" required></div>
+            <div class="field"><label for="safetyStock">Safety stock (doses)</label><input id="safetyStock" type="number" min="0" step="1" value="0" required></div>
+            <div class="field"><label for="wastageAllowance">Wastage allowance (%)</label><input id="wastageAllowance" type="number" min="0" max="99.99" step="0.01" value="0" required></div>
+            <div class="form-actions">
+              <button class="service-primary" id="saveItem" type="submit">Add vaccine</button>
+              <button class="service-secondary" id="cancelItemEdit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <div class="service-table-wrap"><table class="service-table">
+            <thead><tr><th>Vaccine</th><th>Doses / vial</th><th>Low-stock / safety</th><th>Schedule rules</th><th>Status</th><th></th></tr></thead>
+            <tbody id="vaccineItemsRows"></tbody>
+          </table></div>
+        </article>
+        <article class="service-card">
+          <h2>Configure an internal schedule rule</h2>
+          <p>Define age in days, interval between doses, and effective dates. Configure only the schedule approved for your system.</p>
+          <form id="scheduleForm" class="service-form">
+            <div class="field"><label for="scheduleItemId">Vaccine</label><select id="scheduleItemId" required></select></div>
+            <div class="field"><label for="doseNumber">Dose number</label><input id="doseNumber" type="number" min="1" max="20" required></div>
+            <div class="field"><label for="minimumAge">Minimum age (days)</label><input id="minimumAge" type="number" min="0" max="3650" required></div>
+            <div class="field"><label for="targetAge">Target age (days)</label><input id="targetAge" type="number" min="0" max="3650" required></div>
+            <div class="field"><label for="doseInterval">Interval after previous dose (days)</label><input id="doseInterval" type="number" min="1" max="3650"></div>
+            <div class="field"><label for="effectiveFrom">Effective from</label><input id="effectiveFrom" type="date" required></div>
+            <div class="field"><label for="effectiveTo">Effective to (optional)</label><input id="effectiveTo" type="date"></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Add schedule rule</button></div>
+          </form>
+          <div class="service-table-wrap"><table class="service-table">
+            <thead><tr><th>Vaccine / dose</th><th>Age min / target</th><th>Interval</th><th>Effective</th><th>Status</th><th></th></tr></thead>
+            <tbody id="scheduleRows"></tbody>
+          </table></div>
+        </article>
+        <article class="service-card">
+          <h2>Receive vaccine stock</h2>
+          <p>Enter both vial count and doses per vial. Each lot keeps its own vial-size snapshot.</p>
+          <form id="receiptForm" class="service-form">
+            <div class="field"><label for="receiptItemId">Vaccine</label><select id="receiptItemId" required></select></div>
+            <div class="field"><label for="batchCode">Batch / lot code</label><input id="batchCode" required maxlength="100"></div>
+            <div class="field"><label for="receivedDate">Received date</label><input id="receivedDate" type="date" required></div>
+            <div class="field"><label for="expiryDate">Expiry date</label><input id="expiryDate" type="date" required></div>
+            <div class="field"><label for="vialsReceived">Vials received</label><input id="vialsReceived" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="receiptDosesPerVial">Doses per vial</label><input id="receiptDosesPerVial" type="number" min="1" step="1" required></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Record stock receipt</button></div>
+          </form>
+        </article>
+        <article class="service-card">
+          <h2>Record wasted or expired doses</h2>
+          <p>Stock adjustments are recorded as signed movements; negative inventory is rejected.</p>
+          <form id="movementForm" class="service-form">
+            <div class="field"><label for="movementLotId">Vaccine lot</label><select id="movementLotId" required></select></div>
+            <div class="field"><label for="movementType">Movement</label><select id="movementType" required><option value="wasted">Wasted doses</option><option value="expired">Expired doses</option></select></div>
+            <div class="field"><label for="movementQuantity">Quantity (doses)</label><input id="movementQuantity" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="movementDate">Movement date</label><input id="movementDate" type="date" required></div>
+            <div class="field" data-wide="true"><label for="movementNotes">Reason / notes</label><input id="movementNotes" type="text" maxlength="500"></div>
+            <div class="form-actions"><button class="service-primary" type="submit">Record stock movement</button></div>
+          </form>
+        </article>
+      </section>
+      </section>
+
     </main>
   </div>
 
@@ -681,10 +888,10 @@
         <h2 id="userModalTitle">Add New BHW Account</h2>
         <button class="btn-close-modal" id="btnCloseUserModal">&times;</button>
       </div>
-      
+
       <form id="userForm" class="user-form">
         <input type="hidden" id="editUserId">
-        
+
         <div class="form-grid">
           <div class="form-group">
             <label>Name</label>
@@ -750,7 +957,7 @@
         <h2>Confirm Delete</h2>
         <button class="btn-close-modal" id="btnCloseDeleteModal">&times;</button>
       </div>
-      
+
       <div class="delete-content">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <p>Are you sure you want to delete this BHW account? This action cannot be undone.</p>
@@ -899,7 +1106,8 @@
     </div>
   </div>
 
-  <!-- RECORD DETAIL MODAL (remaining vaccines / injections per person) -->
+
+      <!-- RECORD DETAIL MODAL (remaining vaccines / injections per person) -->
   <div id="recordDetailModal" class="modal">
     <div class="modal-content record-detail-modal">
       <div class="modal-header">
@@ -922,9 +1130,13 @@
 
   <script src="../js/purok-data.js?v=20260917c"></script>
   <script src="../js/html-utils.js?v=20261126a"></script>
-  <script src="../js/api-client.js?v=20261203a" data-api="laravel" data-laravel-port="8081"></script>
-  <script src="../js/data-store.js?v=20261203a"></script>
+  <script src="../js/navigation.js?v=20261207c"></script>
+  <script src="../js/api-client.js?v=20261207a" data-api="laravel"></script>
+  <script src="../js/data-store.js?v=20261206b"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="../js/admin.js?v=20261124a"></script>
+  <script src="../js/admin.js?v=20261207f"></script>
+  <script src="../js/community-services.js?v=20261207b"></script>
+  <script src="../js/vaccine-inventory.js?v=20261207b"></script>
+  <script src="../js/reports.js?v=20261207e"></script>
 </body>
 </html>

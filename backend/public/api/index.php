@@ -99,17 +99,6 @@ function dispatch(string $method, string $path): void
     // Everything below requires authentication.
     $user = Auth::requireAuth();
 
-    $mustChange = (bool) $user['must_change_password'];
-    $allowedWhileMustChange = ['/auth/me', '/auth/change-password', '/auth/logout'];
-    if ($mustChange && !in_array($path, $allowedWhileMustChange, true)) {
-        Response::error(
-            'FORBIDDEN',
-            'You must change your password before continuing.',
-            403,
-            ['reason' => 'PASSWORD_CHANGE_REQUIRED']
-        );
-    }
-
     Csrf::verify();
 
     // Reject explicit requests for puroks outside the caller's scope.

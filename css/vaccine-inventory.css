@@ -1,0 +1,49 @@
+.vaccine-page { max-width: 1800px; }
+.vaccine-report-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.vaccine-report-tools label { color: var(--ink-soft); font-size: .88rem; font-weight: 700; }
+.vaccine-report-tools input {
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-med);
+  padding: 7px 9px;
+}
+.vaccine-data-notice {
+  border: 1px solid #bae6fd;
+  border-radius: var(--r-med);
+  background: #f0f9ff;
+  color: #075985;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+}
+.vaccine-alert-card h2 i { color: #b45309; margin-right: 6px; }
+.vaccine-alert-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 9px; margin-top: 10px; }
+.vaccine-alert {
+  border: 1px solid #fed7aa;
+  border-radius: var(--r-med);
+  background: var(--surface)7ed;
+  color: #9a3412;
+  padding: 10px 12px;
+}
+.vaccine-alert strong { display: block; color: #7c2d12; }
+.vaccine-alert span { font-size: .86rem; }
+.vaccine-kpis { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.vaccine-kpi { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); padding: 18px 20px; box-shadow: var(--shadow-card); min-height: 120px; }
+.vaccine-kpi span { display: block; color: var(--muted); font-size: .87rem; }
+.vaccine-kpi strong { display: block; color: var(--ink); font-size: 2rem; margin-top: 2px; }
+.vaccine-table { min-width: 1240px; }
+.vaccine-admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; }
+.vaccine-admin-grid .service-card { min-width: 0; }
+.vaccine-admin-grid h2 { margin-bottom: 4px; }
+.vaccine-admin-grid .service-form { margin-top: 14px; }
+.vaccine-admin-grid td button { white-space: nowrap; }
+.vaccine-page .service-form input:disabled, .vaccine-page .service-form select:disabled { background: var(--bg); color: var(--muted); }
+.vaccine-page .service-status[data-status="inactive"] { background: var(--line); color: var(--ink-soft); }
+@media (max-width: 1050px) {
+  .vaccine-admin-grid { grid-template-columns: 1fr; }
+  .vaccine-kpis { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+}
+@media (max-width: 700px) {
+  .vaccine-report-tools { align-items: stretch; margin-top: 10px; }
+  .vaccine-report-tools input, .vaccine-report-tools button { flex: 1 1 100%; }
+  .vaccine-kpis { grid-template-columns: 1fr 1fr; }
+}

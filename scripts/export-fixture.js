@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Exports the legacy Purok and health-record fixtures to JSON under backend/data/.
+ * Maintains an empty legacy fixture-compatible JSON file.
+ * Operational Purok and health data must come from MySQL; this script does not
+ * export or create patient, BHW, maternal, immunization, or service records.
  *
  * Usage: node scripts/export-fixture.js
  */
@@ -8,26 +10,15 @@
 
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 
 const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'backend', 'data');
 fs.mkdirSync(outDir, { recursive: true });
 
 const obsoleteCredentialsFile = path.join(outDir, 'credentials.json');
-if (fs.existsSync(obsoleteCredentialsFile)) {
-  fs.unlinkSync(obsoleteCredentialsFile);
-}
+if (fs.existsSync(obsoleteCredentialsFile)) fs.unlinkSync(obsoleteCredentialsFile);
 
-function load(file, exportName) {
-  const code = fs.readFileSync(path.join(root, file), 'utf8');
-  const ctx = { console, Date, Math, JSON };
-  vm.createContext(ctx);
-  vm.runInContext(code + `\n;globalThis.__export = ${exportName};`, ctx);
-  return ctx.__export;
-}
-
-const purokData = load('js/purok-data.js', 'purokData');
+const purokData = {};
 
 fs.writeFileSync(
   path.join(outDir, 'purok_data.json'),

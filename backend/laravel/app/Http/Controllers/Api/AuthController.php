@@ -206,6 +206,7 @@ class AuthController extends Controller
             'firstName' => $user->first_name,
             'middleInitial' => $user->middle_initial,
             'lastName' => $user->last_name,
+            'contact' => $user->contact,
             'fullName' => trim($user->first_name . ' ' . ($user->middle_initial ? $user->middle_initial . '. ' : '') . $user->last_name),
             'mustChangePassword' => (bool) $user->must_change_password,
         ];

@@ -1574,7 +1574,7 @@ body:has(.login-wrapper) .admin-login-form { display: flex !important; flex-dire
 
 @media print {
   .no-print, .sidebar, .top-header, .icon-btn, .btn-logout, .btn-primary,
-  button.btn-print, .btn-print, .filter-bar, .filter-bar-card, .purok-tabs-row,
+  button.btn-print, .btn-print, .filter-bar, .filter-bar-card, .masterlist-filter-row,
   .purok-stats-grid, .table-pagination, .masterlist-toolbar, .coverage-panel,
   .analytics-date-filter, .admin-stats-grid, .history-filters, .report-actions,
   .report-card button, .toolbar, .pager, .modal-actions, .btn, .btn-tbl,

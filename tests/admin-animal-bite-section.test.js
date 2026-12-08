@@ -12,6 +12,7 @@ const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { createBiteReferralFixtures } = require('./fixtures/bite-referral-records');
 
 let testsPassed = 0;
 let testsFailed = 0;
@@ -72,6 +73,7 @@ async function buildWindowHarness(preAdminScript = '') {
   const context = vm.createContext(window);
 
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/purok-data.js'), 'utf-8')).runInContext(context);
+  new vm.Script(`Object.assign(purokData, ${JSON.stringify(createBiteReferralFixtures())});`).runInContext(context);
   new vm.Script(fs.readFileSync(path.join(__dirname, '../js/html-utils.js'), 'utf-8')).runInContext(context);
   if (preAdminScript) new vm.Script(preAdminScript).runInContext(context);
   window.BHW_CREDENTIALS = [];
@@ -166,13 +168,13 @@ async function runTests() {
     }
   });
 
-  await test('Bite registry renders all 12 rows with correct chips and Category III highlight', async () => {
+  await test('Bite registry renders database-shaped test rows and Category III highlight', async () => {
     const { dom, document, window } = await buildWindowHarness();
     try {
       const rows = document.querySelectorAll('#biteRegistryBody tr');
-      expect(rows.length).toBe(12);
-      expect(document.getElementById('biteStatTotal').textContent).toBe('12');
-      expect(document.getElementById('biteRegistryCount').textContent).toContain('12');
+      expect(rows.length).toBe(3);
+      expect(document.getElementById('biteStatTotal').textContent).toBe('3');
+      expect(document.getElementById('biteRegistryCount').textContent).toContain('3');
 
       const record = window.getAnimalBiteRecords().find((r) => r.code === 'POB-AB-010');
       expect(record).not.toBeNull();
@@ -196,12 +198,37 @@ async function runTests() {
     }
   });
 
-  await test('Referral log renders all 10 rows', async () => {
+  await test('Undated records are omitted from bounded analytics ranges but included in all time', async () => {
+    const setup = `purokData.panaghiusa.records.push({
+      code: 'TEST-UNDATED', name: 'Undated test record', type: 'Test',
+      address: 'Test address'
+    });`;
+    const baseline = await buildWindowHarness();
+    const withUndatedRecord = await buildWindowHarness(setup);
+    try {
+      const getTotal = (document, range) => {
+        document.querySelector(`.analytics-date-filter [data-range="${range}"]`).click();
+        return Number(document.getElementById('analyticsTotalRecords').textContent);
+      };
+      const baselineAllTime = getTotal(baseline.document, 'all');
+      const baselineMonth = getTotal(baseline.document, 'month');
+      const undatedAllTime = getTotal(withUndatedRecord.document, 'all');
+      const undatedMonth = getTotal(withUndatedRecord.document, 'month');
+
+      expect(undatedAllTime).toBe(baselineAllTime + 1);
+      expect(undatedMonth).toBe(baselineMonth);
+    } finally {
+      baseline.dom.window.close();
+      withUndatedRecord.dom.window.close();
+    }
+  });
+
+  await test('Referral log renders all test records', async () => {
     const { dom, document } = await buildWindowHarness();
     try {
       const rows = document.querySelectorAll('#referralLogBody tr');
-      expect(rows.length).toBe(10);
-      expect(document.getElementById('referralLogCount').textContent).toContain('10');
+      expect(rows.length).toBe(3);
+      expect(document.getElementById('referralLogCount').textContent).toContain('3');
       expect(document.getElementById('referralLogBody').innerHTML).toContain('POB-R-005');
     } finally {
       dom.window.close();
@@ -212,7 +239,7 @@ async function runTests() {
     const { dom, document, window } = await buildWindowHarness();
     try {
       const picker = document.getElementById('biteSectionPurokFilter');
-      expect(picker.options.length).toBe(15); // All Puroks + 14 puroks
+      expect(picker.options.length).toBe(4); // All Puroks + the three test Puroks
       picker.value = 'malinawon';
       picker.dispatchEvent(new window.Event('change', { bubbles: true }));
 

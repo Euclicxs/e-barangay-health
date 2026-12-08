@@ -1,28 +1,21 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const escapeHtml = window.escapeHtml;
-  // Wait for the API-backed dataset before rendering anything.
-  if (window.AppData && typeof window.AppData.ready === 'function') {
-    try {
-      await window.AppData.ready;
-    } catch (err) {
-      console.error('Unable to load data from the server:', err);
-      window.alert('Unable to load health records from the server. Please make sure Apache and MariaDB are running, then refresh the page.');
-      return;
-    }
+  const embeddedReports = /admin\.html$/i.test(window.location.pathname);
+  // Wait for the API-backed dataset (non-fatal on network errors; auth is checked below).
+  if (window.AppData && window.AppData.ready && typeof window.AppData.ready.then === 'function') {
+    try { await window.AppData.ready; } catch (err) { console.error('Unable to load data from the server:', err); }
   }
 
-  // Validate the server session before loading BHW-only reports.
+  // Validate server session. Redirect ONLY on confirmed 401/unauthorized.
   try {
     const me = await (window.ApiClient ? window.ApiClient.get('/auth/me') : Promise.reject(new Error('API unavailable')));
-    if (!me || !me.user || me.user.role !== 'bhw') {
-      window.location.href = '/e-barangay-health/html/index.html';
-      return;
-    }
-    if (window.AppData && typeof window.AppData.refresh === 'function') {
-      await window.AppData.refresh();
-    }
+    if (!me || !me.user) { window.location.href = 'index.html'; return; }
+    if (!embeddedReports && me.user.role !== 'bhw') { window.location.href = me.user.role === 'admin' ? 'admin.html' : 'index.html'; return; }
+    if (window.AppData && typeof window.AppData.refresh === 'function') { try { await window.AppData.refresh(); } catch (e) { if (e && e.status === 401) { window.location.href='index.html'; return; } console.error(e); } }
   } catch (err) {
-    window.location.href = '/e-barangay-health/html/index.html';
+    if (err && err.status === 401) { window.location.href = 'index.html'; return; }
+    console.error('Unable to verify session:', err);
+    window.alert((window.ApiClient && window.ApiClient.errorMessage) ? window.ApiClient.errorMessage(err) : 'Unable to verify session. Please check the server connection.');
     return;
   }
 
@@ -84,8 +77,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
   // Logout functionality
-  const logoutBtn = document.querySelector('.btn-logout');
-  if (logoutBtn) {
+  const logoutBtn = document.getElementById('logoutButton') || document.querySelector('.btn-logout');
+  if (logoutBtn && !embeddedReports) {
     logoutBtn.addEventListener('click', async () => {
       if (confirm('Are you sure you want to logout?')) {
         try {
@@ -175,10 +168,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   const pepOngoingCount = biteRecords.filter(item => item.rec.pepStatus === 'On-going').length;
   const pepCompleteCount = biteRecords.filter(item => item.rec.pepStatus === 'Complete').length;
   const pepReferredCount = biteRecords.filter(item => item.rec.pepStatus === 'Referred').length;
-  const refPendingCount = referralRecords.filter(item => item.rec.referralStatus === 'Pending').length;
-  const refAcceptedCount = referralRecords.filter(item => item.rec.referralStatus === 'Accepted').length;
+  const refPendingCount = referralRecords.filter(item => {
+    const status = String(item.rec.referralStatus || '').trim();
+    return status === '' || status === 'Pending' || status === 'Created';
+  }).length;
+  const refAcceptedCount = referralRecords.filter(item => {
+    const status = String(item.rec.referralStatus || '').trim();
+    return status === 'Accepted' || status === 'Received' || status === 'Under Follow-up';
+  }).length;
   const refCompletedCount = referralRecords.filter(item => item.rec.referralStatus === 'Completed').length;
   const refRejectedCount = referralRecords.filter(item => item.rec.referralStatus === 'Rejected').length;
+  const refUnspecifiedCount = referralRecords.filter(item => !String(item.rec.referralStatus || '').trim()).length;
 
   const totalHouseholds = scopeKeys.reduce((sum, key) => {
     return sum + (typeof purokData !== 'undefined' && purokData[key] ? (Number(purokData[key].households) || 0) : 0);
@@ -293,7 +293,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       listEl.innerHTML = `
         <p><span class="dot ${totalBites ? 'yellow-dot' : 'green-dot'}"></span> Animal Bite Cases: <strong>${totalBites}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${pepDueCount} due · ${pepOngoingCount} on-going)</span></p>
         <p><span class="dot ${pepDueCount > 0 ? 'red-dot' : 'green-dot'}"></span> PEP Due: <strong class="${pepDueCount > 0 ? 'text-red' : 'text-green'}">${pepDueCount}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${pepCompleteCount} complete · ${pepReferredCount} referred)</span></p>
-        <p><span class="dot ${totalReferrals ? 'yellow-dot' : 'green-dot'}"></span> Referrals Logged: <strong>${totalReferrals}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${refPendingCount} pending · ${refAcceptedCount} accepted)</span></p>
+        <p><span class="dot ${totalReferrals ? 'yellow-dot' : 'green-dot'}"></span> Referrals Logged: <strong>${totalReferrals}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${refPendingCount} pending · ${refAcceptedCount} received${refUnspecifiedCount ? ` · ${refUnspecifiedCount} unspecified` : ''})</span></p>
         <p><span class="dot ${refCompletedCount > 0 ? 'green-dot' : 'yellow-dot'}"></span> Referrals Completed: <strong class="${refCompletedCount > 0 ? 'text-green' : 'text-yellow'}">${refCompletedCount}</strong> <span class="text-cyan" style="font-size:11px; font-weight:400;">(${refRejectedCount} rejected)</span></p>
       `;
       console.log(`Animal bite report: bites=${totalBites}, referrals=${totalReferrals}`);
@@ -320,21 +320,64 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateUserProfile();
 
   // ========== DATE PERIOD FILTER BUTTONS ==========
-  const quickDateBtns = document.querySelectorAll('.btn-quick-date');
+  const quickDateBtns = document.querySelectorAll('.filter-quick-btns .btn-quick-date[data-month-offset]');
   const dateDisplay = document.getElementById('filter-date-display');
   const periodTag = document.getElementById('active-period-tag');
 
+  function dateInputValue(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function monthLabel(date, options) {
+    return date.toLocaleDateString(undefined, options || { month: 'long', year: 'numeric' });
+  }
+
+  function updateAnalyticsPeriodDisplay() {
+    const period = document.getElementById('analyticsPeriod')?.value || 'all';
+    const start = document.getElementById('analyticsStart')?.value;
+    const end = document.getElementById('analyticsEnd')?.value;
+    const today = new Date();
+    let label = 'All time';
+
+    if (period === 'current_month') {
+      label = monthLabel(today);
+    } else if (period === 'previous_month') {
+      label = monthLabel(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+    } else if (period === 'current_quarter') {
+      label = `Q${Math.floor(today.getMonth() / 3) + 1} ${today.getFullYear()}`;
+    } else if (period === 'current_year') {
+      label = String(today.getFullYear());
+    } else if (period === 'custom') {
+      if (start && end) {
+        const startDate = new Date(`${start}T00:00:00`);
+        const endDate = new Date(`${end}T00:00:00`);
+        label = startDate.getFullYear() === endDate.getFullYear()
+          && startDate.getMonth() === endDate.getMonth()
+          ? monthLabel(startDate)
+          : `${monthLabel(startDate, { month: 'short', day: 'numeric', year: 'numeric' })} – ${monthLabel(endDate, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      } else {
+        label = 'Custom range';
+      }
+    }
+
+    if (dateDisplay) dateDisplay.value = label;
+    if (periodTag) periodTag.textContent = `${label} Health Report`;
+  }
+
   quickDateBtns.forEach(btn => {
+    const offset = Number(btn.getAttribute('data-month-offset'));
+    if (!Number.isInteger(offset)) return;
+    const today = new Date();
+    const monthStart = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    const monthEnd = new Date(today.getFullYear(), today.getMonth() + offset + 1, 0);
+    btn.textContent = monthLabel(monthStart, { month: 'short', year: 'numeric' });
+
     btn.addEventListener('click', function() {
       quickDateBtns.forEach(b => b.classList.remove('active'));
       this.classList.add('active');
-
-      const period = this.getAttribute('data-period');
-      const fullMonth = period === 'Aug 2026' ? 'August 2026' : 
-                       (period === 'Sep 2026' ? 'September 2026' : 'October 2026');
-
-      if (dateDisplay) dateDisplay.value = fullMonth;
-      if (periodTag) periodTag.textContent = `${fullMonth} Health Report`;
 
       const periodSelect = document.getElementById('analyticsPeriod');
       const start = document.getElementById('analyticsStart');
@@ -342,18 +385,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (periodSelect) periodSelect.value = 'custom';
       if (start) {
         start.hidden = false;
-        const monthIndex = period === 'Aug 2026' ? 7 : (period === 'Sep 2026' ? 8 : 9);
-        start.value = `2026-${String(monthIndex + 1).padStart(2, '0')}-01`;
+        start.value = dateInputValue(monthStart);
       }
       if (end) {
         end.hidden = false;
-        const monthIndex = period === 'Aug 2026' ? 7 : (period === 'Sep 2026' ? 8 : 9);
-        const last = new Date(2026, monthIndex + 1, 0);
-        end.value = `2026-${String(monthIndex + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+        end.value = dateInputValue(monthEnd);
       }
+      updateAnalyticsPeriodDisplay();
       refreshAnalytics();
     });
   });
+  updateAnalyticsPeriodDisplay();
 
   // CSV builders
   function buildVaccinationCsv() {
@@ -551,6 +593,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     return window.ApiClient || null;
   }
 
+  // Standalone Reports is always visible. In the admin shell the Reports
+  // section (and the Report & Exports tab) starts hidden, so charts must not
+  // be created until the canvases have a real layout size.
+  function reportsModuleVisible() {
+    const section = document.getElementById('data-analytics-section');
+    if (!section) return true;
+    if (!section.classList.contains('active')) return false;
+    const panel = section.querySelector('[data-reports-panel="reports"]');
+    return !panel || !panel.hidden;
+  }
+
   function buildAnalyticsQuery() {
     const period = document.getElementById('analyticsPeriod')?.value || 'all';
     const purokId = document.getElementById('analyticsPurok')?.value || '';
@@ -591,6 +644,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       card.querySelector('.empty-state')?.remove();
     }
     canvas.style.display = 'block';
+    const horizontal = !!(options && options.horizontal);
     analyticsInstances[canvasId] = new Chart(canvas, {
       type,
       data: {
@@ -602,15 +656,166 @@ document.addEventListener('DOMContentLoaded', async () => {
           borderColor: (options && options.borderColor) || '#0ea5e9',
           tension: 0.25,
           fill: false,
+          borderRadius: type === 'bar' ? 4 : 0,
         }],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: type === 'doughnut' } },
-        scales: type === 'doughnut' ? {} : { y: { beginAtZero: true } },
+        indexAxis: horizontal ? 'y' : 'x',
+        plugins: {
+          legend: { display: type === 'doughnut' },
+          tooltip: options && typeof options.tooltipLabel === 'function'
+            ? {
+              enabled: true,
+              callbacks: {
+                label: (context) => options.tooltipLabel(context.dataIndex),
+              },
+            }
+            : { enabled: true },
+        },
+        onClick: (event, elements) => {
+          if (!elements.length || !options || typeof options.onElementClick !== 'function') return;
+          options.onElementClick(elements[0].index, event);
+        },
+        onHover: (event, elements) => {
+          const target = event && event.native ? event.native.target : null;
+          if (!target || !target.style) return;
+          target.style.cursor = elements.length && options && typeof options.onElementClick === 'function'
+            ? 'pointer'
+            : 'default';
+        },
+        scales: type === 'doughnut'
+          ? {}
+          : (horizontal
+            ? { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } }
+            : { y: { beginAtZero: true, ticks: { precision: 0 } } }),
       },
     });
+  }
+
+  // ========== DRILL-DOWN MODAL (database records behind a chart) ==========
+  let drilldownModal = null;
+
+  function ensureDrilldownModal() {
+    if (drilldownModal) return drilldownModal;
+
+    drilldownModal = document.createElement('div');
+    drilldownModal.id = 'analyticsDrilldownModal';
+    drilldownModal.className = 'modal';
+    drilldownModal.innerHTML = `
+      <div class="modal-content analytics-drilldown-content">
+        <div class="modal-header">
+          <div class="modal-title-box">
+            <div class="modal-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+            <div>
+              <h2 id="analyticsDrilldownTitle">Details</h2>
+              <p id="analyticsDrilldownSubtitle">Database records behind this chart</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" data-drilldown-close aria-label="Close details">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="analyticsDrilldownSummary" class="drilldown-summary"></div>
+          <div id="analyticsDrilldownTable" class="drilldown-table-wrap"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(drilldownModal);
+
+    drilldownModal.addEventListener('click', (event) => {
+      if (event.target === drilldownModal || event.target.closest('[data-drilldown-close]')) {
+        closeDrilldownModal();
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && drilldownModal && drilldownModal.style.display === 'flex') {
+        closeDrilldownModal();
+      }
+    });
+
+    return drilldownModal;
+  }
+
+  function closeDrilldownModal() {
+    if (drilldownModal) drilldownModal.style.display = 'none';
+  }
+
+  function drilldownColumnLabel(column) {
+    return String(column || '')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  function renderDrilldown(result) {
+    const modal = ensureDrilldownModal();
+    const title = document.getElementById('analyticsDrilldownTitle');
+    const subtitle = document.getElementById('analyticsDrilldownSubtitle');
+    const summary = document.getElementById('analyticsDrilldownSummary');
+    const tableWrap = document.getElementById('analyticsDrilldownTable');
+
+    if (title) title.textContent = result.title || 'Details';
+    if (subtitle) {
+      const period = document.getElementById('filter-date-display')?.value || 'All time';
+      subtitle.textContent = `Database records for ${period}. Click outside or press Escape to close.`;
+    }
+
+    if (summary) {
+      const items = Array.isArray(result.summary) ? result.summary : [];
+      summary.innerHTML = items.map((item) =>
+        `<span><strong>${escapeHtml(item.value ?? 0)}</strong> ${escapeHtml(item.label || '')}</span>`
+      ).join('');
+    }
+
+    const columns = Array.isArray(result.columns) ? result.columns : [];
+    const rows = Array.isArray(result.rows) ? result.rows : [];
+
+    if (tableWrap) {
+      if (!columns.length || !rows.length) {
+        tableWrap.innerHTML = '<p class="empty-state">No matching records for this selection.</p>';
+      } else {
+        tableWrap.innerHTML = `
+          <table class="data-table drilldown-table">
+            <thead><tr>${columns.map((column) => `<th>${escapeHtml(drilldownColumnLabel(column))}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.map((row) => `<tr>${columns.map((column) => {
+                const value = row && row[column] !== null && typeof row[column] !== 'undefined' ? row[column] : '';
+                return `<td>${escapeHtml(value)}</td>`;
+              }).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    modal.style.display = 'flex';
+  }
+
+  async function openAnalyticsDrilldown(dimension, key, month) {
+    const api = analyticsApi();
+    if (!api) return;
+
+    const params = new URLSearchParams(buildAnalyticsQuery());
+    params.set('dimension', dimension);
+    if (key !== null && typeof key !== 'undefined' && key !== '') params.set('key', String(key));
+    if (month) params.set('month', String(month));
+
+    const modal = ensureDrilldownModal();
+    const title = document.getElementById('analyticsDrilldownTitle');
+    const tableWrap = document.getElementById('analyticsDrilldownTable');
+    if (title) title.textContent = 'Loading details...';
+    if (tableWrap) tableWrap.innerHTML = '<p class="empty-state">Loading records...</p>';
+    modal.style.display = 'flex';
+
+    try {
+      const result = await api.get('/analytics/drilldown?' + params.toString());
+      renderDrilldown(result || {});
+    } catch (err) {
+      if (tableWrap) {
+        tableWrap.innerHTML = `<p class="empty-state">${escapeHtml(api.errorMessage ? api.errorMessage(err) : 'Unable to load details.')}</p>`;
+      }
+    }
   }
 
   function setNoDataMessage(containerId, message) {
@@ -634,7 +839,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function refreshAnalytics() {
-    document.getElementById('legacyReportsCards')?.setAttribute('hidden', 'hidden');
+    if (!reportsModuleVisible()) return;
     analyticsData = {};
     const api = analyticsApi();
     if (!api) {
@@ -698,57 +903,138 @@ document.addEventListener('DOMContentLoaded', async () => {
         bhwStats.innerHTML = `<p>Active BHWs: <strong>${escapeHtml(active)}</strong></p><p>Current average workload score: <strong>${escapeHtml(average)}</strong></p>`;
       }
 
-      const purokLabels = (puroks.puroks || []).map(r => r.name);
-      renderAnalyticsChart('purokBarChart', 'bar', purokLabels,
-        (puroks.puroks || []).map(r => Number(r.patients)), { label: 'Patients', colors: '#06b6d4' });
+      const purokRows = puroks.puroks || [];
+      const purokLabels = purokRows.map(r => r.name);
+      renderAnalyticsChart(document.getElementById('reportsPurokBarChart') ? 'reportsPurokBarChart' : 'purokBarChart', 'bar', purokLabels,
+        purokRows.map(r => Number(r.patients)), {
+          label: 'Patients',
+          colors: '#06b6d4',
+          onElementClick: (index) => {
+            const row = purokRows[index];
+            if (row) openAnalyticsDrilldown('purok_patients', row.id);
+          },
+        });
 
       const imm = immunization.status || {};
+      const immunizationStatusLabels = ['Completed', 'Due', 'Overdue', 'Scheduled'];
+      const immunizationStatusKeys = ['completed', 'due', 'overdue', 'scheduled'];
+      const immunizationStatusValues = [
+        Number(imm.completed || 0),
+        Number(imm.due || 0),
+        Number(imm.overdue || 0),
+        Number(imm.scheduled || 0),
+      ];
       renderAnalyticsChart('vaccineDonutChart', 'doughnut',
-        ['Completed', 'Due', 'Overdue', 'Scheduled'],
-        [Number(imm.completed || 0), Number(imm.due || 0), Number(imm.overdue || 0), Number(imm.scheduled || 0)],
-        { label: 'Immunization status' });
+        immunizationStatusLabels,
+        immunizationStatusValues,
+        {
+          label: 'Immunization status',
+          onElementClick: (index) => openAnalyticsDrilldown('immunization_status', immunizationStatusKeys[index]),
+        });
       const legend = document.getElementById('immunizationLegend');
       if (legend) {
-        const labels = ['Completed', 'Due', 'Overdue', 'Scheduled'];
-        legend.innerHTML = labels.map((label, index) => {
-          const value = [imm.completed || 0, imm.due || 0, imm.overdue || 0, imm.scheduled || 0][index];
+        legend.innerHTML = immunizationStatusLabels.map((label, index) => {
+          const value = immunizationStatusValues[index];
           return `<span>${escapeHtml(label)} <strong>${escapeHtml(value)}</strong></span>`;
         }).join('');
       }
       const coverageStats = document.getElementById('vaccinationCoverageStats');
+      const coverageRows = (immunization.coverage || []).slice().sort((a, b) => {
+        const difference = Number(b.fully_coverage_pct || 0) - Number(a.fully_coverage_pct || 0);
+        return difference !== 0 ? difference : String(a.purok || '').localeCompare(String(b.purok || ''));
+      });
       if (coverageStats) {
-        const coverage = immunization.coverage || [];
-        coverageStats.innerHTML = coverage.length
-          ? coverage.map(row => `<p>${escapeHtml(row.purok)}: <strong>${escapeHtml(row.coverage_pct)}%</strong><br><small>${escapeHtml(row.completed_children)} / ${escapeHtml(row.eligible_children)} registered children have at least one administered immunization record</small></p>`).join('')
+        coverageStats.innerHTML = coverageRows.length
+          ? coverageRows.map(row => `<p class="coverage-drilldown-row" data-drilldown-purok="${escapeHtml(row.purok_id)}" title="View the children behind ${escapeHtml(row.purok)} coverage"><span class="coverage-drilldown-link">${escapeHtml(row.purok)}</span>: <strong>${escapeHtml(row.coverage_pct)}%</strong><br><small>${escapeHtml(row.completed_children)} / ${escapeHtml(row.eligible_children)} with at least one administered record · ${escapeHtml(row.fully_covered_children)} fully vaccinated (${escapeHtml(row.fully_coverage_pct)}%)</small></p>`).join('')
           : '<p>No immunization records for the selected period.</p>';
       }
+      renderAnalyticsChart('vaccinationCoverageChart', 'bar',
+        coverageRows.map(row => row.purok),
+        coverageRows.map(row => Number(row.fully_coverage_pct || 0)),
+        {
+          label: 'Fully vaccinated (%)',
+          colors: '#22c55e',
+          horizontal: true,
+          tooltipLabel: (index) => {
+            const row = coverageRows[index] || {};
+            return `${row.fully_covered_children || 0} of ${row.eligible_children || 0} children fully vaccinated (${row.fully_coverage_pct || 0}%)`;
+          },
+          onElementClick: (index) => {
+            const row = coverageRows[index];
+            if (row) openAnalyticsDrilldown('immunization_coverage', row.purok_id);
+          },
+        });
 
+      const maternalActivity = maternal.activity || [];
       renderAnalyticsChart('maternalTrendChart', 'line',
-        (maternal.activity || []).map(r => r.month),
-        (maternal.activity || []).map(r => Number(r.count)));
+        maternalActivity.map(r => r.month),
+        maternalActivity.map(r => Number(r.count)), {
+          onElementClick: (index) => {
+            const row = maternalActivity[index];
+            if (row) openAnalyticsDrilldown('maternal_activity', null, row.month);
+          },
+        });
       const maternalStatus = maternal.status || {};
+      const maternalStatusLabels = ['Completed', 'Due', 'Overdue', 'Scheduled'];
+      const maternalStatusKeys = ['completed', 'due', 'overdue', 'scheduled'];
       renderAnalyticsChart('maternalStatusChart', 'bar',
-        ['Completed', 'Due', 'Overdue', 'Scheduled'],
+        maternalStatusLabels,
         [maternalStatus.completed || 0, maternalStatus.due || 0, maternalStatus.overdue || 0, maternalStatus.scheduled || 0],
-        { label: 'Maternal monitoring records' });
+        {
+          label: 'Maternal monitoring records',
+          onElementClick: (index) => openAnalyticsDrilldown('maternal_status', maternalStatusKeys[index]),
+        });
 
+      const bpMonthly = bp.monthly || [];
       renderAnalyticsChart('bpTrendChart', 'line',
-        (bp.monthly || []).map(r => r.month),
-        (bp.monthly || []).map(r => Number(r.count)));
+        bpMonthly.map(r => r.month),
+        bpMonthly.map(r => Number(r.count)), {
+          onElementClick: (index) => {
+            const row = bpMonthly[index];
+            if (row) openAnalyticsDrilldown('bp_monthly', null, row.month);
+          },
+        });
+      const bpPurokRows = bp.by_purok || [];
       renderAnalyticsChart('bpPurokChart', 'bar',
-        (bp.by_purok || []).map(r => r.name),
-        (bp.by_purok || []).map(r => Number(r.count)), { label: 'BP readings' });
+        bpPurokRows.map(r => r.name),
+        bpPurokRows.map(r => Number(r.count)), {
+          label: 'BP readings',
+          onElementClick: (index) => {
+            const row = bpPurokRows[index];
+            if (row) openAnalyticsDrilldown('bp_purok', row.purok_id);
+          },
+        });
 
+      const biteMonthly = bites.monthly || [];
       renderAnalyticsChart('biteTrendChart', 'line',
-        (bites.monthly || []).map(r => r.month),
-        (bites.monthly || []).map(r => Number(r.count)));
+        biteMonthly.map(r => r.month),
+        biteMonthly.map(r => Number(r.count)), {
+          onElementClick: (index) => {
+            const row = biteMonthly[index];
+            if (row) openAnalyticsDrilldown('bite_monthly', null, row.month);
+          },
+        });
+      const referralStatusRows = bites.referral_status || [];
       renderAnalyticsChart('referralStatusChart', 'doughnut',
-        (bites.referral_status || []).map(r => r.status),
-        (bites.referral_status || []).map(r => Number(r.count)), { label: 'Referral status' });
+        referralStatusRows.map(r => r.status),
+        referralStatusRows.map(r => Number(r.count)), {
+          label: 'Referral status',
+          onElementClick: (index) => {
+            const row = referralStatusRows[index];
+            if (row) openAnalyticsDrilldown('referral_status', row.status);
+          },
+        });
 
+      const workloadRows = workload.workload || [];
       renderAnalyticsChart('bhwWorkloadChart', 'bar',
-        (workload.workload || []).map(r => r.name),
-        (workload.workload || []).map(r => Number(r.workload_score)), { label: 'Workload score' });
+        workloadRows.map(r => r.name),
+        workloadRows.map(r => Number(r.workload_score)), {
+          label: 'Workload score',
+          onElementClick: (index) => {
+            const row = workloadRows[index];
+            if (row) openAnalyticsDrilldown('bhw_workload', row.id);
+          },
+        });
 
       const list = document.getElementById('prescriptiveList');
       if (list) {
@@ -783,13 +1069,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         const custom = periodSelect.value === 'custom';
         if (start) start.hidden = !custom;
         if (end) end.hidden = !custom;
+        quickDateBtns.forEach(btn => btn.classList.remove('active'));
+        updateAnalyticsPeriodDisplay();
         refreshAnalytics();
       });
     }
     if (purokSelect) purokSelect.addEventListener('change', refreshAnalytics);
-    if (start) start.addEventListener('change', refreshAnalytics);
-    if (end) end.addEventListener('change', refreshAnalytics);
+    if (start) start.addEventListener('change', () => {
+      updateAnalyticsPeriodDisplay();
+      refreshAnalytics();
+    });
+    if (end) end.addEventListener('change', () => {
+      updateAnalyticsPeriodDisplay();
+      refreshAnalytics();
+    });
   }
+
+  document.getElementById('vaccinationCoverageStats')?.addEventListener('click', (event) => {
+    const row = event.target && event.target.closest ? event.target.closest('[data-drilldown-purok]') : null;
+    if (row) {
+      openAnalyticsDrilldown('immunization_coverage', row.getAttribute('data-drilldown-purok'));
+    }
+  });
+
+  // The admin shell dispatches this after the Reports section or the
+  // Report & Exports tab becomes visible again.
+  document.addEventListener('reports:refresh', () => {
+    refreshAnalytics();
+  });
 
   initializeAnalyticsFilters();
   refreshAnalytics();
